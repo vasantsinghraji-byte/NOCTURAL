@@ -134,6 +134,8 @@ export interface StorefrontItem {
   discountPercentage: number;
   inStock: boolean;
   stockQty?: number;
+  /** How many one customer may add right now (stock, at most 20). */
+  maxQty?: number;
 }
 
 export interface OrderItem {

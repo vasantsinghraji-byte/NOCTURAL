@@ -3,7 +3,7 @@ import type { StorefrontItem } from '@medrush/shared';
 import { Text } from '@/lib/T';
 import { MedicineArt } from './MedicineArt';
 import { AddToCart } from './AddToCart';
-import { inr } from './market';
+import { fewLeft, inr } from './market';
 import { C, F, R } from './theme';
 
 /** One medicine as a list row: art, name, salt, price and the add control. Tap opens the product. */
@@ -27,11 +27,12 @@ export function ProductRow({ item, qty, onAdd, onRemove, onOpen, note }: {
             {m.requiresPrescription ? <Text style={s.rx}>Rx</Text> : null}
           </View>
           {note ? <Text style={s.note} numberOfLines={1}>{note}</Text> : null}
+          {item.inStock && fewLeft(item.maxQty) ? <Text style={s.few}>{fewLeft(item.maxQty)}</Text> : null}
         </View>
       </Pressable>
       <View style={{ width: 96 }}>
         {item.inStock
-          ? <AddToCart qty={qty} name={m.name} onAdd={onAdd} onRemove={onRemove} />
+          ? <AddToCart qty={qty} name={m.name} onAdd={onAdd} onRemove={onRemove} max={item.maxQty} />
           : <Text style={s.out}>Out of stock</Text>}
       </View>
     </View>
@@ -50,5 +51,6 @@ const s = StyleSheet.create({
   off: { fontFamily: F.bold, fontSize: 11.5, color: C.mint },
   rx: { fontFamily: F.bold, fontSize: 10.5, color: C.brand, borderWidth: 1, borderColor: C.border, borderRadius: 4, paddingHorizontal: 4, overflow: 'hidden' },
   note: { fontFamily: F.semi, fontSize: 11.5, color: C.mint },
-  out: { fontFamily: F.semi, fontSize: 12, color: C.muted, textAlign: 'center' }
+  out: { fontFamily: F.semi, fontSize: 12, color: C.muted, textAlign: 'center' },
+  few: { fontFamily: F.bold, fontSize: 11.5, color: C.coral }
 });

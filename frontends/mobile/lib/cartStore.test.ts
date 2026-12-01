@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CART_MAX_AGE_MS, cartOwner, decodeCart, encodeCart, keepListed } from './cartStore.ts';
+import { CART_MAX_AGE_MS, applyShortfall, cartOwner, decodeCart, encodeCart, fitToStock, keepListed } from './cartStore.ts';
 
 const STORE = 'a'.repeat(24);
 const MED = 'b'.repeat(24);
@@ -42,4 +42,20 @@ test('lines the store no longer lists are dropped; an unchanged cart is the same
   const cart = { [MED]: 1, [MED2]: 2 };
   assert.deepEqual(keepListed(cart, [MED]), { [MED]: 1 });
   assert.equal(keepListed(cart, [MED, MED2]), cart);
+});
+
+
+test('the cart fits what the store can sell: sold-out lines go, extra units come down', () => {
+  const cart = { [MED]: 3, [MED2]: 2, ['d'.repeat(24)]: 1 };
+  const out = fitToStock(cart, [{ id: MED, inStock: true, maxQty: 1 }, { id: MED2, inStock: false }]);
+  assert.deepEqual(out.cart, { [MED]: 1 });
+  assert.deepEqual(out.changes, [{ id: MED, from: 3, to: 1 }, { id: MED2, from: 2, to: 0 }, { id: 'd'.repeat(24), from: 1, to: 0 }]);
+  const same = { [MED]: 1 };
+  assert.equal(fitToStock(same, [{ id: MED, inStock: true, maxQty: 5 }]).cart, same);
+});
+
+test('a checkout that lost the race sets those lines to what is left', () => {
+  const out = applyShortfall({ [MED]: 1, [MED2]: 5 }, [{ medicineId: MED, available: 0 }, { medicineId: MED2, available: 3 }]);
+  assert.deepEqual(out.cart, { [MED2]: 3 });
+  assert.deepEqual(out.changes, [{ id: MED, from: 1, to: 0 }, { id: MED2, from: 5, to: 3 }]);
 });

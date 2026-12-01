@@ -110,6 +110,8 @@ exports.createOrder = async (req, res, next) => {
     const order = await pharmacyService.createOrder(req.user.id, req.body);
     responseHelper.sendCreated(res, { order }, 'Order placed successfully');
   } catch (error) {
+    // Coded refusals (e.g. OUT_OF_STOCK naming the items) go to the error handler, which sends code + details.
+    if (error && typeof error.code === 'string') return next(error);
     responseHelper.handleServiceError(error, res, next);
   }
 };
@@ -241,6 +243,8 @@ exports.addItems = async (req, res, next) => {
     const order = await pharmacyService.addItemsByPatient(req.params.id, req.user.id, req.body);
     responseHelper.sendSuccess(res, { order }, 'Items added');
   } catch (error) {
+    // Coded refusals (e.g. OUT_OF_STOCK naming the items) go to the error handler, which sends code + details.
+    if (error && typeof error.code === 'string') return next(error);
     responseHelper.handleServiceError(error, res, next);
   }
 };

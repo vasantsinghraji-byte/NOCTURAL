@@ -44,3 +44,36 @@ export function keepListed(cart: Record<string, number>, listedIds: Iterable<str
   for (const [id, qty] of Object.entries(cart)) if (listed.has(id)) next[id] = qty;
   return Object.keys(next).length === Object.keys(cart).length ? cart : next;
 }
+
+export interface CartChange { id: string; from: number; to: number }
+
+/**
+ * Fit the cart to what the store can sell now: sold-out or unlisted lines go,
+ * quantities above the stock come down. Returns the same cart object when nothing changed.
+ */
+export function fitToStock(cart: Record<string, number>, rows: Array<{ id: string; inStock: boolean; maxQty?: number }>): { cart: Record<string, number>; changes: CartChange[] } {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const next: Record<string, number> = {};
+  const changes: CartChange[] = [];
+  for (const [id, qty] of Object.entries(cart)) {
+    const row = byId.get(id);
+    const allowed = !row || !row.inStock ? 0 : Math.min(qty, row.maxQty ?? qty);
+    if (allowed > 0) next[id] = allowed;
+    if (allowed !== qty) changes.push({ id, from: qty, to: allowed });
+  }
+  return { cart: changes.length ? next : cart, changes };
+}
+
+/** The server said some lines can't be filled (OUT_OF_STOCK details): set them to what is left. */
+export function applyShortfall(cart: Record<string, number>, short: Array<{ medicineId: string; available: number }>): { cart: Record<string, number>; changes: CartChange[] } {
+  const next = { ...cart };
+  const changes: CartChange[] = [];
+  for (const s of short) {
+    const from = next[s.medicineId] || 0;
+    const to = Math.max(0, Math.min(from, Math.floor(s.available)));
+    if (to === from) continue;
+    if (to > 0) next[s.medicineId] = to; else delete next[s.medicineId];
+    changes.push({ id: s.medicineId, from, to });
+  }
+  return { cart: changes.length ? next : cart, changes };
+}

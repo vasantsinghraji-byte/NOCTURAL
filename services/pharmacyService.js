@@ -225,13 +225,48 @@ async function getVendorStorefront(vendorId) {
         mrp: row.mrp,
         sellingPrice: row.sellingPrice,
         discountPercentage: row.discountPercentage,
-        inStock: isSellableRow(row)
+        inStock: isSellableRow(row),
+        // How many the app lets a customer add (stock, up to the per-line cap).
+        ...(isSellableRow(row) ? { maxQty: Math.min(row.stockQty, MAX_PER_LINE) } : {})
       }))
   };
 }
 
+const MAX_PER_LINE = 20;
+
+/**
+ * Which lines of a basket the store can't fill right now, and how many it has.
+ * Read after a reservation failed (and was rolled back), for the customer.
+ */
+async function stockShortfall(vendorId, requestedItems, now = new Date()) {
+  const rows = await VendorInventory.find({ vendor: vendorId, medicine: { $in: requestedItems.map((i) => i.medicineId) } })
+    .populate('medicine').lean();
+  const byMed = new Map(rows.map((r) => [String(r.medicine && r.medicine._id), r]));
+  return requestedItems.map((i) => {
+    const row = byMed.get(String(i.medicineId));
+    const available = row && isSellableRow(row, now) ? Math.max(0, row.stockQty) : 0;
+    return available < i.quantity
+      ? { medicineId: String(i.medicineId), name: (row && row.medicine && row.medicine.name) || 'An item', available, wanted: i.quantity }
+      : null;
+  }).filter(Boolean);
+}
+
+/** "Just sold out" for the customer, naming the items; the app updates the cart from details.items. */
+function outOfStockError(short) {
+  const say = (x) => (x.available > 0 ? `Only ${x.available} ${x.name} left` : `${x.name} just sold out`);
+  const message = short.length
+    ? `${short.map(say).join('. ')} at this pharmacy. Change those in your cart and try again.`
+    : 'One or more items just sold out at this pharmacy. Check your cart and try again.';
+  const err = new ConflictError(message);
+  err.code = 'OUT_OF_STOCK';
+  err.publicDetails = { items: short };
+  return err;
+}
+
 /**
  * Reserve stock atomically for each item; roll back on partial failure.
+ * Each line is one conditional decrement (only if enough is left), so when many
+ * customers want the last unit exactly one gets it and stock never goes below 0.
  * Returns the list of successfully reserved { inventory, quantity } pairs.
  */
 async function reserveStock(vendorId, requestedItems, { now = new Date() } = {}) {
@@ -252,7 +287,7 @@ async function reserveStock(vendorId, requestedItems, { now = new Date() } = {})
       ).populate('medicine');
 
       if (!updated) {
-        throw new ConflictError('One or more items are out of stock at this pharmacy');
+        throw Object.assign(new ConflictError('Out of stock'), { outOfStock: true });
       }
       if (!updated.medicine || Medicine.onlineSaleBlockReason(updated.medicine)) {
         // Master medicine removed, banned or discontinued after the listing was
@@ -268,6 +303,7 @@ async function reserveStock(vendorId, requestedItems, { now = new Date() } = {})
   } catch (err) {
     // Roll back everything reserved so far.
     await rollbackReservation(vendorId, reserved);
+    if (err && err.outOfStock) throw outOfStockError(await stockShortfall(vendorId, requestedItems, now).catch(() => []));
     throw err;
   }
 }

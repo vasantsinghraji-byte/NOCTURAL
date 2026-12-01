@@ -8,7 +8,7 @@ import {
 import { MedicineArt } from '@/lib/MedicineArt';
 import { AddToCart } from '@/lib/AddToCart';
 import { useCart } from '@/lib/cart';
-import { keepListed } from '@/lib/cartStore';
+import { applyShortfall, fitToStock, type CartChange } from '@/lib/cartStore';
 import { FadeInView, Skeleton, SlideUp } from '@/lib/motion';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,7 +23,7 @@ import { ART_TONES, C, F, R, artTone, depth } from '@/lib/theme';
 import { BrandHeader } from '@/lib/BrandHeader';
 import { Gloss } from '@/lib/Skeuo';
 import { BottomSheet } from '@/lib/marketUI';
-import { inr } from '@/lib/market';
+import { inr, problem, fewLeft } from '@/lib/market';
 import { appAlert } from '@/lib/dialog';
 import { PaymentSheet } from '@/lib/paymentSheet';
 import { RecipientPicker, rememberRecipient } from '@/lib/recipients';
@@ -73,6 +73,8 @@ export default function Pharmacy() {
   // Latest value for the slow first load below (a saved cart can arrive meanwhile).
   const cartStoreRef = useRef(cartStore);
   cartStoreRef.current = cartStore;
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
   const [shelf, setShelf] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -116,12 +118,14 @@ export default function Pharmacy() {
     setActive(v);
     setShelf(null);
     setItems([]);
+    // Only a cart already for this store is checked against its stock (another store's cart is emptied).
+    const ownCart = cartStoreRef.current === v._id;
     selectStore(v._id); // a different store empties the cart (orders are per store)
     try {
       const res = await api.getVendorStorefront(v._id);
       setItems(res.items);
-      // A kept cart may hold medicines the store no longer lists.
-      setCart((c) => keepListed(c, res.items.map((i) => i.medicine._id)));
+      // A kept cart may hold medicines that sold out or are no longer listed.
+      if (ownCart) fitCart(res.items);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load storefront');
     }
@@ -164,6 +168,23 @@ export default function Pharmacy() {
   }, [params.store, params.add]);
 
   // Prices can change while the cart is open: refresh them without losing the cart.
+  /** Bring the cart in line with what the store can sell now, and say what changed. */
+  function fitCart(list: StorefrontItem[]) {
+    const fit = fitToStock(cartRef.current, list.map((i) => ({ id: i.medicine._id, inStock: i.inStock, maxQty: i.maxQty })));
+    if (!fit.changes.length) return;
+    setCart(fit.cart);
+    tellChanges(fit.changes, list);
+  }
+  function tellChanges(changes: CartChange[], list: StorefrontItem[]) {
+    const name = (id: string) => list.find((i) => i.medicine._id === id)?.medicine.name || 'An item';
+    const lines = changes.map((c) => (c.to === 0 ? `${name(c.id)} sold out` : `Only ${c.to} ${name(c.id)} left`));
+    const gone = changes.find((c) => c.to === 0);
+    appAlert('We updated your cart', `${lines.join('\n')}\n\nSomeone else got there first. The rest of your cart is as you left it.`, [
+      ...(gone ? [{ text: 'Find nearby', onPress: () => findElsewhere(gone.id, name(gone.id)) }] : []),
+      { text: 'OK', style: 'cancel' as const }
+    ]);
+  }
+
   async function refreshPrices() {
     if (!active) return;
     try {
@@ -333,7 +354,15 @@ export default function Pharmacy() {
         );
       }
     } catch (e) {
-      appAlert('Could not place order', describeNetworkError(e));
+      const why = problem(e);
+      if (why.code === 'OUT_OF_STOCK' && Array.isArray(why.details?.items)) {
+        // Someone else bought the last units first: fix the cart, say what changed, offer another store.
+        const fit = applyShortfall(cartRef.current, why.details.items);
+        setCart(fit.cart);
+        tellChanges(fit.changes.length ? fit.changes : why.details.items.map((s: { medicineId: string; available: number }) => ({ id: s.medicineId, from: 0, to: s.available })), items);
+      } else {
+        appAlert('Could not place order', describeNetworkError(e));
+      }
       refreshPrices();
     } finally {
       setPlacing(false);
@@ -439,6 +468,7 @@ export default function Pharmacy() {
               </View>
               <Text style={styles.tileName} numberOfLines={2}>{it.medicine.name}</Text>
               <Text style={styles.tileMeta} numberOfLines={1}>{it.medicine.packSize || it.medicine.form}</Text>
+              {it.inStock && fewLeft(it.maxQty) ? <Text style={styles.fewLeft}>{fewLeft(it.maxQty)}</Text> : null}
               </Pressable>
               <View style={{ marginTop: 'auto', gap: 6 }}>
                 <View>
@@ -450,7 +480,7 @@ export default function Pharmacy() {
                     <Text style={styles.findBtnText}>Find nearby</Text>
                   </Pressable>
                 ) : (
-                  <AddToCart qty={qty} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} />
+                  <AddToCart qty={qty} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} />
                 )}
               </View>
             </FadeInView>
@@ -495,7 +525,7 @@ export default function Pharmacy() {
                   <Text style={styles.tileMeta}>{it.medicine.packSize || it.medicine.form}</Text>
                 </View>
                 <View style={{ width: 96 }}>
-                  <AddToCart qty={cart[it.medicine._id]} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} />
+                  <AddToCart qty={cart[it.medicine._id]} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} />
                 </View>
                 <Text style={styles.linePrice}>{inr(it.sellingPrice * cart[it.medicine._id])}</Text>
               </View>
@@ -627,6 +657,7 @@ const styles = StyleSheet.create({
   rxTag: { position: 'absolute', top: 4, right: 4, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 9.5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
   tileName: { fontSize: 12.5, lineHeight: 16, fontFamily: F.semi, color: C.ink },
   tileMeta: { color: C.muted, fontSize: 11.5, fontFamily: F.medium },
+  fewLeft: { fontFamily: F.bold, fontSize: 11.5, color: C.coral },
   tilePrice: { fontFamily: F.bold, fontSize: 14, color: C.ink },
   strike: { color: C.muted, textDecorationLine: 'line-through', fontFamily: F.regular, fontSize: 11 },
   addBtn: { borderRadius: R.sm, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, boxShadow: `inset 0 -2px 0 rgba(${C.tint},0.12), 0 4px 10px -6px rgba(${C.tint},0.5)` },

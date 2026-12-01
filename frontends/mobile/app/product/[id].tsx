@@ -154,7 +154,7 @@ export default function ProductDetail() {
           {cheapest ? <Text style={s.barHint} numberOfLines={1}>Same salt from {inr(cheapest.sellingPrice)} below</Text> : <Text style={s.meta} numberOfLines={1}>{m.packSize || m.form}</Text>}
         </View>
         <View style={{ width: 132 }}>
-          {item.inStock ? <AddToCart qty={qty} name={m.name} onAdd={() => add(m._id)} onRemove={() => remove(m._id)} size="lg" /> : <Text style={s.meta}>Out of stock</Text>}
+          {item.inStock ? <AddToCart qty={qty} name={m.name} onAdd={() => add(m._id)} onRemove={() => remove(m._id)} size="lg" max={item.maxQty} /> : <Text style={s.meta}>Out of stock</Text>}
         </View>
         {count > 0 ? (
           <Pressable onPress={toCart} style={({ pressed }) => [s.cartBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`View cart, ${count} item${count === 1 ? '' : 's'}`}>

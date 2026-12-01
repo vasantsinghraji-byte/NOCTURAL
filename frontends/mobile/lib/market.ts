@@ -186,3 +186,6 @@ export const SESSION_LABEL: Record<string, string> = {
   CONFIRMED: 'Confirmed', ASSIGNED: 'Confirmed', REQUESTED: 'Needs a new time', EN_ROUTE: 'On the way',
   IN_PROGRESS: 'In progress', COMPLETED: 'Done', CANCELLED: 'Cancelled'
 };
+
+/** "Only 2 left" when a store is nearly out (5 or fewer), else nothing. */
+export const fewLeft = (maxQty?: number): string | null => (maxQty !== undefined && maxQty > 0 && maxQty <= 5 ? `Only ${maxQty} left` : null);

@@ -11,9 +11,12 @@ import { C, F, R, depth } from './theme';
  * change makes the number bounce, so the tap is felt and seen. Haptics come from
  * the cart (lib/cart.tsx). Respects the system "reduce motion".
  */
-export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', style }: {
+export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', style, max }: {
   qty: number; name: string; onAdd: () => void; onRemove: () => void; disabled?: boolean; size?: 'md' | 'lg'; style?: StyleProp<ViewStyle>;
+  /** Most the store can sell right now: + stops there. */
+  max?: number;
 }) {
+  const atMax = max !== undefined && qty >= max;
   const reduce = useReducedMotion();
   const bump = useRef(new Animated.Value(1)).current;
   const pop = useRef(new Animated.Value(1)).current;
@@ -52,7 +55,8 @@ export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', s
       <Animated.View style={{ transform: [{ scale: bump }] }}>
         <Text style={[s.qty, size === 'lg' && { fontSize: 16 }]}>{qty}</Text>
       </Animated.View>
-      <Pressable onPress={onAdd} disabled={disabled} hitSlop={6} style={[s.btn, { minHeight: h }]} accessibilityRole="button" accessibilityLabel={`Add one more ${name}`}>
+      <Pressable onPress={onAdd} disabled={disabled || atMax} hitSlop={6} style={[s.btn, { minHeight: h }, atMax && { opacity: 0.4 }]} accessibilityRole="button"
+        accessibilityLabel={atMax ? `No more ${name} available` : `Add one more ${name}`} accessibilityState={{ disabled: !!(disabled || atMax) }}>
         <Plus size={size === 'lg' ? 18 : 16} color={C.onBrand} strokeWidth={2.4} />
       </Pressable>
     </Animated.View>
