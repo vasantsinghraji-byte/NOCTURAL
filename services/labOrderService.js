@@ -711,16 +711,38 @@ async function createPaymentOrder(patientId, orderId) {
   }
   const cfg = razorpayConfig();
   if (!cfg) throw new PaymentError('Online payment isn’t available yet. Choose “Pay at collection”.');
-  const Razorpay = require('razorpay');
-  const client = new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret });
-  const gateway = await client.orders.create({
-    amount: Math.round(order.payment.amount * 100),
-    currency: 'INR',
-    receipt: `lab_${order._id}`.slice(0, 40),
-    notes: { labOrderId: String(order._id) }
-  });
-  await LabOrder.updateOne({ _id: order._id, 'payment.status': 'PENDING' }, { $set: { 'payment.orderId': gateway.id } });
-  return { orderId: gateway.id, amount: order.payment.amount, currency: 'INR', keyId: cfg.keyId };
+  const client = razorpayGateway.getClient();
+  const amountPaise = razorpayGateway.toPaise(order.payment.amount);
+  const savedId = order.payment.orderId || null;
+  // Pay tapped again: keep the first order (its UPI request can still be approved).
+  const reuse = await razorpayGateway.reusableOrder(client, savedId, amountPaise);
+  if (reuse && reuse.paid) {
+    await markLabOrderPaid(order._id, { orderId: savedId, paymentId: reuse.paid.id });
+    throw coded(ConflictError, 'This booking is already paid', 'NOT_PAYABLE');
+  }
+  let gatewayId = reuse ? reuse.order.id : null;
+  if (!gatewayId) {
+    const created = await client.orders.create({
+      amount: amountPaise,
+      currency: 'INR',
+      receipt: `lab_${order._id}`.slice(0, 40),
+      notes: { labOrderId: String(order._id) }
+    });
+    // Only replaces the order this request saw: if a second tap saved one first, both use that.
+    const res = await LabOrder.updateOne(
+      { _id: order._id, status: 'SCHEDULED', 'payment.status': 'PENDING', 'payment.orderId': savedId },
+      { $set: { 'payment.orderId': created.id } }
+    );
+    gatewayId = created.id;
+    if (!res.modifiedCount) {
+      const fresh = await LabOrder.findById(order._id).select('status payment').lean();
+      if (!fresh || fresh.status !== 'SCHEDULED' || fresh.payment.status !== 'PENDING' || !fresh.payment.orderId) {
+        throw coded(ConflictError, 'This booking can’t be paid now', 'NOT_PAYABLE');
+      }
+      gatewayId = fresh.payment.orderId;
+    }
+  }
+  return { orderId: gatewayId, amount: order.payment.amount, currency: 'INR', keyId: cfg.keyId };
 }
 
 /** Mark paid after the signature check. Paid after the hold ran out → full refund. */

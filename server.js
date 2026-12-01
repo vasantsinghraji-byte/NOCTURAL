@@ -180,6 +180,8 @@ async function startServer(options = {}) {
     auditExportCleanupScheduler.start();
     auditLifecycleReportCleanupScheduler.start();
     reconciliationScheduler.start();
+    // Indexes build in the background; an index that can't be built is alerted, not ignored.
+    require('./utils/indexCheck').checkModelIndexes().catch((err) => logger.error('Index check failed', { error: err.message }));
   }
 
   server.on('close', () => {

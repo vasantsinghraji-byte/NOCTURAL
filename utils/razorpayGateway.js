@@ -81,6 +81,31 @@ async function findOrderPayment(razorpay, orderId, expectedPaise) {
 }
 
 /**
+ * Before a new Razorpay order is made for a booking that already has one: a
+ * second "Pay" tap must not strand the first order, because a UPI request sent
+ * from it can still be approved on the customer's phone. Returns { paid } (that
+ * payment, captured) when the saved order was paid meanwhile, { order } when it
+ * is still open for this amount, or null when a new one is needed. Throws if
+ * Razorpay can't be asked, so the saved order is never silently replaced.
+ */
+async function reusableOrder(razorpay, orderId, expectedPaise) {
+  if (!orderId) return null;
+  let order;
+  try {
+    order = await razorpay.orders.fetch(orderId);
+  } catch (err) {
+    throw new ExternalServiceError('Razorpay', err);
+  }
+  if (!order) return null;
+  if (['paid', 'attempted'].includes(order.status)) {
+    const paid = await findOrderPayment(razorpay, orderId, expectedPaise);
+    if (paid) return { paid };
+  }
+  if (order.status !== 'paid' && Number(order.amount) === Number(expectedPaise)) return { order };
+  return null;
+}
+
+/**
  * After the checkout signature checks out: re-read the payment from Razorpay and
  * make sure it pays this order, for this amount, and is captured. Accounts
  * without auto-capture leave payments only authorised, and Razorpay hands those
@@ -130,6 +155,7 @@ module.exports = {
   confirmPayment,
   findOrderPayment,
   findRefund,
+  reusableOrder,
   isEnabled,
   getPublicKeyId,
   getClient,

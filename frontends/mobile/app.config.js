@@ -12,11 +12,13 @@
  *   EXPO_PUBLIC_API_BASE_URL          default API server baked into the build
  *   EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE "true" → login screen lets testers change the server
  *   MEDRUSH_ALLOW_CLEARTEXT           "true" → allow http:// (LAN/emulator testing ONLY)
+ *   NABZ_VERSION_CODE                 Android versionCode; must rise with every Play upload (versionCode.js)
  *
  * Push: drop Firebase's google-services.json next to this file to enable FCM.
  */
 const fs = require('fs');
 const path = require('path');
+const { androidVersionCode } = require('./versionCode');
 
 const allowCleartext = process.env.MEDRUSH_ALLOW_CLEARTEXT === 'true';
 const IS_PARTNER = process.env.APP_VARIANT === 'partner';
@@ -129,7 +131,7 @@ module.exports = {
       // No Android backup / adb backup of app data (sessions, recipients, health details).
       allowBackup: false,
       adaptiveIcon: { foregroundImage: variant.adaptive, backgroundColor: variant.color },
-      versionCode: 1,
+      versionCode: androidVersionCode(),
       googleServicesFile,
       permissions: [
         'android.permission.INTERNET',

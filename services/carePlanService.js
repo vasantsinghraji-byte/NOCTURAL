@@ -658,16 +658,37 @@ async function createPaymentOrder(patientId, planId) {
   if (plan.status !== 'PENDING_PAYMENT') throw conflict(plan.payment.status === 'PAID' ? 'This plan is already paid' : 'This plan can’t be paid now', 'NOT_PAYABLE');
   const cfg = razorpayConfig();
   if (!cfg) throw new PaymentError('Online payment isn’t available yet. Choose “Pay after each session”.');
-  const Razorpay = require('razorpay');
-  const client = new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret });
-  const order = await client.orders.create({
-    amount: Math.round(plan.payment.amount * 100),
-    currency: 'INR',
-    receipt: `plan_${plan._id}`.slice(0, 40),
-    notes: { planId: String(plan._id) }
-  });
-  await CarePlan.updateOne({ _id: plan._id, status: 'PENDING_PAYMENT' }, { $set: { 'payment.orderId': order.id } });
-  return { orderId: order.id, amount: plan.payment.amount, currency: 'INR', keyId: cfg.keyId };
+  const razorpayGateway = require('../utils/razorpayGateway');
+  const client = razorpayGateway.getClient();
+  const amountPaise = razorpayGateway.toPaise(plan.payment.amount);
+  const savedId = plan.payment.orderId || null;
+  // Pay tapped again: keep the first order (its UPI request can still be approved).
+  const reuse = await razorpayGateway.reusableOrder(client, savedId, amountPaise);
+  if (reuse && reuse.paid) {
+    await markPlanPaid(plan._id, { orderId: savedId, paymentId: reuse.paid.id });
+    throw conflict('This plan is already paid', 'NOT_PAYABLE');
+  }
+  let gatewayId = reuse ? reuse.order.id : null;
+  if (!gatewayId) {
+    const created = await client.orders.create({
+      amount: amountPaise,
+      currency: 'INR',
+      receipt: `plan_${plan._id}`.slice(0, 40),
+      notes: { planId: String(plan._id) }
+    });
+    // Only replaces the order this request saw: if a second tap saved one first, both use that.
+    const res = await CarePlan.updateOne(
+      { _id: plan._id, status: 'PENDING_PAYMENT', 'payment.orderId': savedId },
+      { $set: { 'payment.orderId': created.id } }
+    );
+    gatewayId = created.id;
+    if (!res.modifiedCount) {
+      const fresh = await CarePlan.findById(plan._id).select('status payment').lean();
+      if (!fresh || fresh.status !== 'PENDING_PAYMENT' || !fresh.payment.orderId) throw conflict('This plan can’t be paid now', 'NOT_PAYABLE');
+      gatewayId = fresh.payment.orderId;
+    }
+  }
+  return { orderId: gatewayId, amount: plan.payment.amount, currency: 'INR', keyId: cfg.keyId };
 }
 
 /** Mark a prepaid plan paid (after the signature check). Late payment for a freed plan becomes a refund. */
