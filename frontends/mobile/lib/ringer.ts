@@ -1,24 +1,25 @@
 import { Vibration } from 'react-native';
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
 /**
  * Call-style ringing for a visit offer while the Partner app is on screen:
  * the ringtone loops at full volume with a repeating vibration until the
  * partner accepts, declines or the offer expires.
  */
-let sound: Audio.Sound | null = null;
+let player: AudioPlayer | null = null;
 let starting: Promise<void> | null = null;
 
 export function startRinging(): Promise<void> {
-  if (sound || starting) return starting || Promise.resolve();
+  if (player || starting) return starting || Promise.resolve();
   starting = (async () => {
     try {
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, shouldDuckAndroid: false, staysActiveInBackground: false });
-      const created = await Audio.Sound.createAsync(
-        require('../assets/sounds/visit_ring.wav'),
-        { isLooping: true, volume: 1.0, shouldPlay: true }
-      );
-      sound = created.sound;
+      // Ring even in silent mode, and don't just duck under other audio.
+      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix', shouldPlayInBackground: false });
+      const p = createAudioPlayer(require('../assets/sounds/visit_ring.wav'));
+      p.loop = true;
+      p.volume = 1.0;
+      p.play();
+      player = p;
     } catch {
       // No audio (e.g. silent hardware switch): the vibration still alerts.
     }
@@ -30,10 +31,10 @@ export function startRinging(): Promise<void> {
 export async function stopRinging(): Promise<void> {
   if (starting) await starting;
   Vibration.cancel();
-  const current = sound;
-  sound = null;
+  const current = player;
+  player = null;
   if (current) {
-    await current.stopAsync().catch(() => undefined);
-    await current.unloadAsync().catch(() => undefined);
+    try { current.pause(); } catch { /* already stopped */ }
+    try { current.remove(); } catch { /* already released */ }
   }
 }

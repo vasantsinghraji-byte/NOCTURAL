@@ -68,7 +68,7 @@ export function Celebrate({ title, subtitle, onDone }: { title: string; subtitle
 }
 
 const s = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', zIndex: 50 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', zIndex: 50 },
   center: { width: 200, height: 200, alignItems: 'center', justifyContent: 'center' },
   badge: { boxShadow: '0 12px 30px -10px rgba(11,122,68,0.55)', borderRadius: 48 },
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6 },

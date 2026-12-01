@@ -76,6 +76,8 @@ module.exports = {
         }
       ],
       'expo-secure-store',
+      'expo-audio',
+      'expo-video',
       [
         'expo-location',
         {

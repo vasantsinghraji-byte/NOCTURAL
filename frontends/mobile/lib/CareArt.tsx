@@ -97,7 +97,7 @@ export default function CareArt({ kind = 'heart', size = 160, style }: { kind?: 
     transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.4] }) }]
   });
   const ecgOffset = ecg.interpolate({ inputRange: [0, 1], outputRange: [ECG_LEN, 0] });
-  const at = (x: number, y: number) => [x * k, y * k, 0];
+  const at = (x: number, y: number): [number, number, number] => [x * k, y * k, 0];
 
   const Ecg = ({ y, color }: { y: number; color: string }) => (
     <Svg viewBox={VB} style={fill}>

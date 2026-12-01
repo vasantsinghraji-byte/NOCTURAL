@@ -25,25 +25,32 @@ export default function PartnerTabs() {
   const visible = new Set<PartnerTab>(partnerTabsFor(session.role));
   const tab = (name: PartnerTab) => (visible.has(name) ? undefined : null);
 
+  // The first screen listed is where the app opens and where Android Back
+  // returns (backBehavior "initialRoute"), so this role's home tab goes first:
+  // riders, staff and labs must never land on pharmacy Today.
+  const home = initialPartnerTab(session.role);
+  const screens = [...SCREENS].sort((a, b) => Number(b.name === home) - Number(a.name === home));
+
   return (
     <Tabs
-      initialRouteName={initialPartnerTab(session.role)}
-      // Android Back goes to this role's home tab, never the first tab in the list
-      // (pharmacy Today), which riders, staff and labs must not open.
       backBehavior="initialRoute"
       tabBar={(props) => <PillTabBar {...props} icons={ICONS} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen name="store" options={{ title: 'Today', href: tab('store') }} />
-      <Tabs.Screen name="vendor" options={{ title: 'Orders', href: tab('vendor') }} />
-      <Tabs.Screen name="stock" options={{ title: 'Stock', href: tab('stock') }} />
-      <Tabs.Screen name="earnings" options={{ title: 'Money', href: tab('earnings') }} />
-      <Tabs.Screen name="staff" options={{ title: 'Visits', href: tab('staff') }} />
-      <Tabs.Screen name="lab" options={{ title: 'Lab desk', href: tab('lab') }} />
-      <Tabs.Screen name="rider" options={{ title: 'Deliveries', href: tab('rider') }} />
-      <Tabs.Screen name="shop" options={{ title: 'My Shop', href: tab('shop') }} />
-      <Tabs.Screen name="partner-ads" options={{ title: 'Ads', href: tab('partner-ads') }} />
-      <Tabs.Screen name="me" options={{ title: 'Account', href: tab('me') }} />
+      {screens.map((s) => <Tabs.Screen key={s.name} name={s.name} options={{ title: s.title, href: tab(s.name) }} />)}
     </Tabs>
   );
 }
+
+const SCREENS: Array<{ name: PartnerTab; title: string }> = [
+  { name: 'store', title: 'Today' },
+  { name: 'vendor', title: 'Orders' },
+  { name: 'stock', title: 'Stock' },
+  { name: 'earnings', title: 'Money' },
+  { name: 'staff', title: 'Visits' },
+  { name: 'lab', title: 'Lab desk' },
+  { name: 'rider', title: 'Deliveries' },
+  { name: 'shop', title: 'My Shop' },
+  { name: 'partner-ads', title: 'Ads' },
+  { name: 'me', title: 'Account' }
+];

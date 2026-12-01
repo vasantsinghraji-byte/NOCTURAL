@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from 'react';
+import { forwardRef, type ComponentRef, type ReactNode } from 'react';
 import { Text as RNText, type TextProps } from 'react-native';
 import { useLang } from './i18n';
 import { translatePhrase } from './phrases';
@@ -14,7 +14,7 @@ import { translatePhrase } from './phrases';
 const translateChildren = (c: ReactNode): ReactNode =>
   typeof c === 'string' ? translatePhrase(c) : Array.isArray(c) ? c.map(translateChildren) : c;
 
-export const Text = forwardRef<RNText, TextProps>(function Text(props, ref) {
+export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text(props, ref) {
   const lang = useLang();
   return <RNText ref={ref} {...props}>{lang === 'hi' ? translateChildren(props.children) : props.children}</RNText>;
 });

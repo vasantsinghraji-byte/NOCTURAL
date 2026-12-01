@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/lib/T';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -34,7 +34,7 @@ export default function BookFlow() {
   const insets = useSafeAreaInsets();
   const { me, signedIn } = useMe();
   const { place, setPlace, useMyLocation, locating } = useVisitPlace(me?.savedAddresses);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const [step, setStep] = useState(0);
   const [shop, setShop] = useState<ShopPage | null>(null);

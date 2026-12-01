@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/lib/T';
 import * as SecureStore from 'expo-secure-store';
@@ -95,7 +95,7 @@ function BookHome() {
   // Search suggestions open in a dropdown under the box (measured on screen).
   const [searchOpen, setSearchOpen] = useState(false);
   const [dropTop, setDropTop] = useState(0);
-  const searchRef = useRef<View>(null);
+  const searchRef = useRef<ComponentRef<typeof View>>(null);
   const measureSearch = () => searchRef.current?.measureInWindow((_x, y, _w, h) => setDropTop(y + h + 6));
   const closeSearch = () => { setSearchOpen(false); Keyboard.dismiss(); };
   const [error, setError] = useState<string | null>(null);

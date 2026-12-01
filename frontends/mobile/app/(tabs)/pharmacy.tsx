@@ -449,7 +449,7 @@ export default function Pharmacy() {
               <View style={styles.trustItem}><Wallet size={14} color={C.mint} /><Text style={styles.trustText}>Cash or UPI on delivery</Text></View>
             </View>
           </View>
-        ) : null}
+        ) : undefined}
         keyExtractor={(it) => it.inventoryId}
         numColumns={3}
         columnWrapperStyle={{ gap: 8 }}

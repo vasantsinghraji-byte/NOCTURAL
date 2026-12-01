@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 're
 import { Text } from '@/lib/T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { ResizeMode, Video } from 'expo-av';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { EyeOff, ImagePlus, Play, Trash2, X } from 'lucide-react-native';
 import type { PartnerPost } from '@medrush/shared';
 import { api } from './api';
@@ -34,6 +34,12 @@ export function MediaGrid({ posts, onOpen }: { posts: PartnerPost[]; onOpen: (p:
   );
 }
 
+/** A partner's video, playing once with the system controls. */
+function PostVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => { p.loop = false; p.play(); });
+  return <VideoView player={player} style={s.full} contentFit="contain" nativeControls />;
+}
+
 /** Full-screen photo or video, with the caption and (for the author) Delete. */
 export function MediaViewer({ post, onClose, onDelete }: { post: PartnerPost | null; onClose: () => void; onDelete?: (p: PartnerPost) => void }) {
   const insets = useSafeAreaInsets();
@@ -44,7 +50,7 @@ export function MediaViewer({ post, onClose, onDelete }: { post: PartnerPost | n
       <View style={s.viewer}>
         {post.kind === 'IMAGE'
           ? <Image source={{ uri }} style={s.full} resizeMode="contain" accessibilityLabel={post.caption || 'Photo'} />
-          : <Video source={{ uri }} style={s.full} resizeMode={ResizeMode.CONTAIN} useNativeControls shouldPlay isLooping={false} />}
+          : <PostVideo uri={uri} />}
         <View style={[s.viewerTop, { top: insets.top + 10 }]}>
           <Pressable onPress={onClose} style={s.round} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}><X size={22} color="#ffffff" /></Pressable>
           {onDelete ? (

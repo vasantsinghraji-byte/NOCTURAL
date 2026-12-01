@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/lib/T';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import { tap } from './motion';
@@ -28,7 +28,7 @@ export function useTabBarSpace() {
   return (easy ? EASY_TAB_BAR_HEIGHT : TAB_BAR_HEIGHT) + insets.bottom + 12 + (item ? STRIP_SPACE : 0);
 }
 
-export function PillTabBar({ state, descriptors, navigation, icons }: BottomTabBarProps & { icons: Record<string, LucideIcon> }) {
+export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }: BottomTabBarProps & { icons: Record<string, LucideIcon> }) {
   const insets = useSafeAreaInsets();
   const { easy } = useEasyMode();
   const height = easy ? EASY_TAB_BAR_HEIGHT : TAB_BAR_HEIGHT;
@@ -46,8 +46,8 @@ export function PillTabBar({ state, descriptors, navigation, icons }: BottomTabB
         const { options } = descriptors[route.key];
         const label = String(options.title ?? route.name);
         const onPress = () => {
-          const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !e.defaultPrevented) { tap(); navigation.navigate(route.name, route.params); }
+          const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !e.defaultPrevented) { tap(); navigateToTab(route.key); }
         };
         return <TabButton key={route.key} icon={icons[route.name]} label={label} focused={focused} onPress={onPress} easy={easy} />;
       })}

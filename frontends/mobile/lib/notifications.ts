@@ -8,7 +8,8 @@ export const ORDERS_CHANNEL = 'orders';
 // Show new-order alerts even while the app is open (a store keeps it open all day).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: true
   })

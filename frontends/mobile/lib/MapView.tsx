@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
@@ -109,7 +109,7 @@ export function LiveMap({ center, pins, fit = false, dark = false, route, onPinP
   route?: Array<{ lat: number; lng: number }>;
   onPinPress?: (pin: MapPin) => void;
 }) {
-  const ref = useRef<WebView>(null);
+  const ref = useRef<ComponentRef<typeof WebView>>(null);
   const payload = useMemo(() => JSON.stringify({
     center: center ? [center.lat, center.lng] : undefined,
     pins,
