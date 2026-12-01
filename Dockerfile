@@ -63,6 +63,9 @@ COPY --from=builder --chown=nodejs:nodejs /app/controllers ./controllers
 COPY --from=builder --chown=nodejs:nodejs /app/services ./services
 COPY --from=builder --chown=nodejs:nodejs /app/constants ./constants
 COPY --from=builder --chown=nodejs:nodejs /app/validators ./validators
+# Workspace packages and background workers (node_modules links to packages/*).
+COPY --from=builder --chown=nodejs:nodejs /app/packages ./packages
+COPY --from=builder --chown=nodejs:nodejs /app/workers ./workers
 # Ops scripts (index migration, seeds) run as one-off ECS tasks with the same image
 COPY --from=builder --chown=nodejs:nodejs /app/scripts ./scripts
 

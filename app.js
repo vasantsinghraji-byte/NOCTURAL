@@ -46,7 +46,7 @@ const { NotFoundError } = require('./utils/errors');
 
 // Request correlation ID, centralized request limits, and safe response wrapping
 const requestId = require('./middleware/requestId');
-const { MAX_CONTENT_LENGTH } = require('./config/requestLimits');
+const { MAX_CONTENT_LENGTH, JSON_BODY_LIMIT, bytesToExpressLimit } = require('./config/requestLimits');
 const { wrapResponseMethod } = require('./utils/responseOverride');
 
 const app = express();
@@ -202,8 +202,9 @@ app.use((req, res, next) => {
 });
 
 // Body parser with size limits
-app.use(express.json({ limit: '10kb' })); // Limit JSON payload size
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+// Body size limit for JSON and forms (config/requestLimits.js, JSON_BODY_LIMIT).
+app.use(express.json({ limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
+app.use(express.urlencoded({ extended: true, limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
 
 // Enhanced NoSQL injection sanitization
 const { sanitizationMiddleware, detectMongoOperators } = require('./utils/sanitization');

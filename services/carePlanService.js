@@ -1093,9 +1093,16 @@ async function resolveReport(adminId, bookingId, { outcome, note } = {}) {
 
 /** Prepaid plans not paid in time: free their slots and cancel them. */
 async function expireUnpaidPlans(now = new Date()) {
-  const due = await CarePlan.find({ status: 'PENDING_PAYMENT', 'payment.holdUntil': { $lte: now } }).select('_id').limit(100).lean();
+  const due = await CarePlan.find({ status: 'PENDING_PAYMENT', 'payment.holdUntil': { $lte: now } }).select('_id payment').limit(100).lean();
   let expired = 0;
-  for (const { _id } of due) {
+  for (const { _id, payment } of due) {
+    // Paid but the app never reported it (signal lost, app closed): switch it on, don't cancel.
+    const paid = await require('./labOrderService').paidMeanwhile('plan', _id, payment && payment.orderId, payment && payment.amount);
+    if (paid === 'UNKNOWN') continue; // Razorpay can't be asked: try again next round
+    if (paid) {
+      await markPlanPaid(_id, { orderId: payment.orderId, paymentId: paid.id }).catch((err) => logger.error('Could not confirm a paid care plan', { planId: String(_id), error: err.message }));
+      continue;
+    }
     const plan = await CarePlan.findOneAndUpdate(
       { _id, status: 'PENDING_PAYMENT', 'payment.status': { $ne: 'PAID' } },
       { $set: { status: 'CANCELLED', cancelledAt: now, cancelReason: 'Not paid in time', 'payment.status': 'FAILED' } },

@@ -365,7 +365,10 @@ describe('Care marketplace part 2 (real MongoDB)', () => {
         // The hold ran out before the money arrived: the order is gone, so all of it goes back.
         const late = await api('post', '/labs/orders', 'c2', { storeId: String(stores.lab._id), serviceIds: [String(svc.tsh._id)], mode: 'CLINIC', slot: { date: ist(7), time: '11:30' }, paymentMode: 'PREPAID' });
         await LabOrder.updateOne({ _id: late.body.order._id }, { $set: { 'payment.orderId': 'order_lab_2', 'payment.holdUntil': new Date(Date.now() - 1000) } });
+        // When the hold runs out, Razorpay has no payment yet (it arrives after).
+        const notYetPaid = jest.spyOn(require('../../utils/razorpayGateway'), 'findOrderPayment').mockResolvedValue(null);
         expect(await labs().expireUnpaid()).toBeGreaterThanOrEqual(1);
+        notYetPaid.mockRestore();
         const paidLate = await api('post', `/labs/orders/${late.body.order._id}/payment/verify`, 'c2', { orderId: 'order_lab_2', paymentId: 'pay_2', signature: sign('order_lab_2', 'pay_2') });
         expect(paidLate.body.code).toBe('PAID_TOO_LATE');
         expect((await LabOrder.findById(late.body.order._id)).payment.status).toBe('REFUND_PENDING');

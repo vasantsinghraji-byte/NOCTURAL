@@ -5,6 +5,7 @@ dotenv.config({ quiet: process.env.NODE_ENV === 'test' });
 
 const app = require('./app');
 const logger = require('./utils/logger');
+const { onUnhandledRejection } = require('./utils/processErrors');
 const monitoring = require('./utils/monitoring');
 const metricsRouter = require('./routes/admin/metrics');
 const paymentService = require('./services/paymentService');
@@ -118,14 +119,9 @@ function registerProcessHandlers() {
     gracefulShutdown('UNCAUGHT_EXCEPTION');
   });
 
-  process.on('unhandledRejection', (reason, promise) => {
-    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-    logger.error('Unhandled Promise Rejection', {
-      reason: reason instanceof Error ? reason.message : reason,
-      stack: reason instanceof Error ? reason.stack : undefined
-    });
-    gracefulShutdown('UNHANDLED_REJECTION');
-  });
+  // A stray rejected promise is logged and alerted, not a reason to drop every
+  // customer's request (utils/processErrors.js). Uncaught exceptions above still restart.
+  process.on('unhandledRejection', onUnhandledRejection);
 }
 
 async function startServer(options = {}) {

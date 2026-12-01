@@ -213,10 +213,15 @@ async function verifyCheckout(patientId, { razorpayOrderId, razorpayPaymentId, r
     await razorpay.payments.capture(payment.id, payment.amount, payment.currency);
   }
 
+  return activatePaid(pending, razorpayPaymentId);
+}
+
+/** Switch on a paid Plus checkout (once, whoever gets here first). */
+async function activatePaid(pending, razorpayPaymentId) {
   // The length sold at checkout; older checkouts (before it was stored) use the
   // plan's, even if the plan has been switched off since.
   const days = pending.days || (await getPlan(pending.plan, { activeOnly: false })).days;
-  const startsAt = await nextPeriodStart(patientId);
+  const startsAt = await nextPeriodStart(pending.patient);
   const activated = await Membership.findOneAndUpdate(
     { _id: pending._id, status: 'PENDING_PAYMENT' },
     {
@@ -233,6 +238,33 @@ async function verifyCheckout(patientId, { razorpayOrderId, razorpayPaymentId, r
   await settlementService.recordMembership(activated);
   logger.info('Nabz Plus activated', { membershipId: String(activated._id), until: activated.endsAt });
   return activated;
+}
+
+/**
+ * Minute tick: Plus checkouts still pending after 15 minutes. If the customer
+ * paid but the app never reported it, Razorpay knows: switch Plus on. Checkouts
+ * older than a week are left for support.
+ */
+async function reconcilePending({ now = new Date(), limit = 50 } = {}) {
+  if (!gateway.isEnabled()) return { activated: 0 };
+  const due = await Membership.find({
+    status: 'PENDING_PAYMENT',
+    'razorpay.orderId': { $exists: true },
+    createdAt: { $lte: new Date(now.getTime() - 15 * 60 * 1000), $gte: new Date(now.getTime() - 7 * DAY_MS) }
+  }).limit(limit);
+  let activated = 0;
+  for (const pending of due) {
+    try {
+      const paid = await gateway.findOrderPayment(gateway.getClient(), pending.razorpay.orderId, gateway.toPaise(pending.amount));
+      if (!paid) continue;
+      await activatePaid(pending, paid.id);
+      activated += 1;
+      logger.info('Nabz Plus switched on from Razorpay (app never reported the payment)', { membershipId: String(pending._id) });
+    } catch (err) {
+      logger.warn('Plus checkout not reconciled yet', { membershipId: String(pending._id), error: err.message });
+    }
+  }
+  return { activated };
 }
 
 // ── Admin panel ─────────────────────────────────────────────────────────────
@@ -304,6 +336,7 @@ async function adminSavePlan(adminId, code, input = {}) {
 }
 
 module.exports = {
+  reconcilePending,
   listPlans,
   getPlan,
   getActiveMembership,

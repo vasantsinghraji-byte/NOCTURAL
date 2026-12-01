@@ -59,6 +59,28 @@ async function findRefund(razorpay, paymentId, matches) {
 }
 
 /**
+ * The payment that paid a Razorpay order, or null if it wasn't paid. Used before
+ * an unpaid hold is cancelled: the customer may have paid and lost the app before
+ * it reported back. A payment only authorised is captured (else Razorpay hands it
+ * back by itself). A payment for another amount doesn't count. Throws if Razorpay
+ * can't be asked, so the caller can wait rather than cancel something paid.
+ */
+async function findOrderPayment(razorpay, orderId, expectedPaise) {
+  const order = await razorpay.orders.fetch(orderId);
+  if (!order || !['paid', 'attempted'].includes(order.status)) return null;
+  const list = await razorpay.orders.fetchPayments(orderId);
+  const items = ((list && list.items) || []).filter((p) => p && (p.order_id === undefined || p.order_id === orderId));
+  const pay = items.find((p) => p.status === 'captured') || items.find((p) => p.status === 'authorized');
+  if (!pay) return null;
+  if (expectedPaise !== undefined && Number(pay.amount) !== Number(expectedPaise)) {
+    logger.warn('Razorpay payment amount differs from the order; not treated as paid', { orderId, paid: pay.amount, expected: expectedPaise });
+    return null;
+  }
+  if (pay.status === 'authorized') await razorpay.payments.capture(pay.id, pay.amount, pay.currency || 'INR');
+  return pay;
+}
+
+/**
  * Verify the checkout handler signature: HMAC-SHA256(order_id|payment_id, secret).
  * Constant-time comparison so the signature can't be probed byte-by-byte.
  */
@@ -84,6 +106,7 @@ function resetClient() {
 }
 
 module.exports = {
+  findOrderPayment,
   findRefund,
   isEnabled,
   getPublicKeyId,

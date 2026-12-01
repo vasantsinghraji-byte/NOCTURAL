@@ -761,10 +761,34 @@ async function verifyPayment(patientId, id, { orderId, paymentId, signature } = 
 
 // ── Sweeps ───────────────────────────────────────────────────────────────
 
+const razorpayGateway = require('../utils/razorpayGateway');
+
+/**
+ * Before an unpaid hold is cancelled: did the customer pay after all? Returns the
+ * payment, null (not paid, or no checkout was opened), or 'UNKNOWN' when Razorpay
+ * can't be asked right now.
+ */
+async function paidMeanwhile(kind, id, gatewayOrderId, amount) {
+  if (!gatewayOrderId || !razorpayGateway.isEnabled()) return null;
+  try {
+    return await razorpayGateway.findOrderPayment(razorpayGateway.getClient(), gatewayOrderId, razorpayGateway.toPaise(amount));
+  } catch (err) {
+    logger.warn('Hold not released yet: Razorpay could not be checked', { kind, id: String(id), error: err.message });
+    return 'UNKNOWN';
+  }
+}
+
 async function expireUnpaid(now = new Date()) {
   const due = await LabOrder.find({ status: 'SCHEDULED', 'payment.mode': 'PREPAID', 'payment.status': 'PENDING', 'payment.holdUntil': { $lte: now } }).limit(100);
   let n = 0;
   for (const o of due) {
+    // Paid but the app never reported it (signal lost, app closed): confirm, don't cancel.
+    const paid = await paidMeanwhile('lab', o._id, o.payment.orderId, o.payment.amount);
+    if (paid === 'UNKNOWN') continue; // Razorpay can't be asked: try again next round
+    if (paid) {
+      await markLabOrderPaid(o._id, { orderId: o.payment.orderId, paymentId: paid.id }).catch((err) => logger.error('Could not confirm a paid lab order', { labOrderId: String(o._id), error: err.message }));
+      continue;
+    }
     const res = await LabOrder.updateOne({ _id: o._id, status: 'SCHEDULED', 'payment.status': 'PENDING' }, {
       $set: { status: 'CANCELLED', cancellation: { by: 'SYSTEM', reason: 'Not paid in time', at: now } },
       $unset: { dedupeKey: 1 },
@@ -822,6 +846,7 @@ module.exports = {
   completeReportUpload,
   rejectSample,
   expireUnpaid,
+  paidMeanwhile,
   creditLateReports,
   sweep,
   myLab
