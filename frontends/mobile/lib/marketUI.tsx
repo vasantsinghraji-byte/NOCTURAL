@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/lib/T';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -364,6 +364,7 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
         {signedIn && <Btn small variant="ghost" icon={Plus} label="Add" onPress={() => router.push('/addresses')} />}
       </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
         <View style={[s.sheet, { paddingBottom: 20 + insets.bottom }]}>
           <View style={s.grabber} />
@@ -381,6 +382,7 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
             );
           })}
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -391,12 +393,14 @@ export function BottomSheet({ visible, onClose, title, children }: { visible: bo
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={onClose} accessibilityLabel="Close" />
       <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12 }}>
         <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.faint }} />
         <Title size={20}>{title}</Title>
         {children}
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

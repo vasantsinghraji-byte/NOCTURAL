@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/lib/T';
 import { Landmark, Smartphone, Wallet } from 'lucide-react-native';
 import type { PayoutSummary } from '@medrush/shared';
@@ -119,6 +119,7 @@ function DetailsSheet({ visible, onClose, onSaved }: { visible: boolean; onClose
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => undefined}>
           <Text style={[ui.display, { fontSize: 28 }]}>Where should we pay you?</Text>
@@ -146,6 +147,7 @@ function DetailsSheet({ visible, onClose, onSaved }: { visible: boolean; onClose
           <Pressable onPress={onClose} style={{ alignItems: 'center', padding: 8 }}><Text style={ui.muted}>Cancel</Text></Pressable>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

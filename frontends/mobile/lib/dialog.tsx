@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { Text } from '@/lib/T';
 import { C, F, IS_DARK, clay } from './theme';
 
@@ -87,7 +87,7 @@ export function DialogHost() {
 
   return (
     <Modal transparent animationType="fade" visible statusBarTranslucent onRequestClose={() => close(cancelBtn)}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
+      <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (cancelBtn ? close(cancelBtn) : current.buttons.length === 1 ? close(current.buttons[0]) : undefined)} />
         <View style={styles.card} accessibilityRole="alert">
           <Text style={styles.title}>{current.title}</Text>

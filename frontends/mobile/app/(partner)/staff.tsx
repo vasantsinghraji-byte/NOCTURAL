@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, Easing, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Animated, AppState, Easing, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Redirect, router } from 'expo-router';
@@ -549,6 +549,7 @@ function CodeSheet({ visit, onClose, onSubmit }: { visit: Visit | null; onClose:
   }
   return (
     <Modal visible={!!visit} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={styles.overlay}>
         <View style={[styles.modal, { paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.grabber} />
@@ -562,6 +563,7 @@ function CodeSheet({ visit, onClose, onSubmit }: { visit: Visit | null; onClose:
           <Pressable onPress={onClose}><Text style={[ui.muted, { textAlign: 'center', fontFamily: F.bold }]}>Cancel</Text></Pressable>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -603,6 +605,7 @@ function CompleteSheet({ visit, onClose, onSubmit }: {
   }
   return (
     <Modal visible={!!visit} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={styles.overlay}>
         <View style={[styles.modal, { paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.grabber} />
@@ -622,6 +625,7 @@ function CompleteSheet({ visit, onClose, onSubmit }: {
           <Pressable onPress={onClose}><Text style={[ui.muted, { textAlign: 'center', fontFamily: F.bold }]}>Cancel</Text></Pressable>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

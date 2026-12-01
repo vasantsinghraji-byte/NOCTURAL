@@ -1,3 +1,4 @@
+import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -45,6 +46,12 @@ export default function RootLayout() {
           <EasyModeProvider>
           <LiveProvider>
           <StatusBar style={IS_DARK ? 'light' : 'dark'} />
+          {/* Android 16+ always draws the app edge to edge, so the system no longer
+              shrinks the window for the keyboard (adjustResize). Do it here for every
+              screen, so a scrolling form keeps the focused field above the keyboard.
+              iOS screens keep their own KeyboardAvoidingView; sheets (their own window)
+              wrap themselves (lib/keyboardGuard.test.ts). */}
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: C.brand },
@@ -97,6 +104,7 @@ export default function RootLayout() {
             <Stack.Screen name="partner-account" options={{ headerShown: false }} />
             <Stack.Screen name="verification" options={{ headerShown: false }} />
           </Stack>
+          </KeyboardAvoidingView>
           <OfflineBanner />
           <DialogHost />
           </LiveProvider>
