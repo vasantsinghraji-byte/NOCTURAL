@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { SheetHandle, useSheetDrag } from '@/lib/motion';
 import { Text } from '@/lib/T';
 import { useTabBarSpace } from '@/lib/PillTabBar';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -41,6 +42,8 @@ export default function Bookings() {
   // Refill reminders: which delivered orders already have one, and the sheet to set one up.
   const [refillOrders, setRefillOrders] = useState<Set<string>>(new Set());
   const [refilling, setRefilling] = useState<string | null>(null);
+  const refillDrag = useSheetDrag(!!refilling, () => setRefilling(null));
+  const changeDrag = useSheetDrag(!!changing, () => setChanging(null));
   // "Upload later" prescriptions: one upload at a time (a double tap doesn't open the picker twice).
   const [rxFor, setRxFor] = useState<string | null>(null);
   const rxBusy = useRef(false);
@@ -264,8 +267,9 @@ export default function Bookings() {
       )}
       <Modal visible={!!refilling} transparent animationType="slide" onRequestClose={() => setRefilling(null)}>
         <Pressable style={styles.overlay} onPress={() => setRefilling(null)}>
+          <Animated.View onLayout={refillDrag.onLayout} style={refillDrag.style}>
           <Pressable style={styles.sheet} onPress={() => undefined}>
-            <Text style={styles.title}>How often do you need these?</Text>
+            <SheetHandle drag={refillDrag}><Text style={styles.title}>How often do you need these?</Text></SheetHandle>
             <Text style={ui.muted}>We remind you two days before they run out. Nothing is ordered without you.</Text>
             {([15, 30, 60, 90] as const).map((d) => (
               <Pressable key={d} style={[styles.track, { justifyContent: 'center', paddingVertical: 14 }]} onPress={() => startRefill(d)} accessibilityRole="button">
@@ -273,12 +277,14 @@ export default function Bookings() {
               </Pressable>
             ))}
           </Pressable>
+          </Animated.View>
         </Pressable>
       </Modal>
       <Modal visible={!!changing} transparent animationType="slide" onRequestClose={() => setChanging(null)}>
         <Pressable style={styles.overlay} onPress={() => setChanging(null)}>
+          <Animated.View onLayout={changeDrag.onLayout} style={changeDrag.style}>
           <Pressable style={styles.sheet} onPress={() => undefined}>
-            <Text style={styles.title}>Change professional</Text>
+            <SheetHandle drag={changeDrag}><Text style={styles.title}>Change professional</Text></SheetHandle>
             <Text style={ui.muted}>All upcoming sessions of this package move to who you pick. Sessions already done stay as they are.</Text>
             {changing && (
               <ProviderPicker serviceType={changing.serviceType} value={newPro} onChange={(id) => setNewPro(id)}
@@ -289,6 +295,7 @@ export default function Bookings() {
             </Pressable>
             <Pressable onPress={() => setChanging(null)} style={{ alignItems: 'center', padding: 8 }}><Text style={ui.muted}>Cancel</Text></Pressable>
           </Pressable>
+          </Animated.View>
         </Pressable>
       </Modal>
       <PaymentSheet visible={!!paying} amount={paying?.amounts.total} online allowCash={false}

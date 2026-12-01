@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, View, type GestureResponderHandlers, type LayoutChangeEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { shouldCloseSheet } from './sheetDrag';
 import { C } from './theme';
 
 /** Light tap feedback; never throws (some devices have no vibrator). */
@@ -25,6 +26,61 @@ export function useReducedMotion(): boolean {
     return () => sub.remove();
   }, []);
   return v;
+}
+
+export type SheetDrag = {
+  handlers: GestureResponderHandlers;
+  style: { transform: Array<{ translateY: Animated.Value }> };
+  onLayout: (e: LayoutChangeEvent) => void;
+  close: () => void;
+};
+
+/**
+ * Pull a bottom sheet down by its handle to close it: it follows the finger, a
+ * long pull or a flick slides it away (lib/sheetDrag.ts decides), a short pull
+ * springs back. Put `style` and `onLayout` on an Animated.View around the sheet
+ * and render <SheetHandle drag={…} /> at its top.
+ */
+export function useSheetDrag(visible: boolean, onClose: () => void): SheetDrag {
+  const y = useRef(new Animated.Value(0)).current;
+  const height = useRef(0);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  useEffect(() => { if (visible) y.setValue(0); }, [visible, y]);
+
+  const [drag] = useState<SheetDrag>(() => {
+    const back = () => Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    const close = () => Animated.timing(y, { toValue: height.current || 800, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true })
+      .start(() => closeRef.current());
+    const pan = PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => y.setValue(Math.max(0, g.dy)),
+      onPanResponderTerminationRequest: () => false, // a scroll view in the sheet mustn't take the drag over
+      onPanResponderRelease: (_e, g) => (shouldCloseSheet(g.dy, g.vy, height.current) ? close() : back()),
+      onPanResponderTerminate: back
+    });
+    return {
+      handlers: pan.panHandlers,
+      style: { transform: [{ translateY: y }] },
+      onLayout: (e) => { height.current = e.nativeEvent.layout.height; },
+      close
+    };
+  });
+  return drag;
+}
+
+/** The sheet's grab bar, with a tall touch area; anything passed in (a title) can be dragged too. */
+export function SheetHandle({ drag, barStyle, children }: { drag: SheetDrag; barStyle?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  return (
+    <View {...drag.handlers} style={{ alignSelf: 'stretch', gap: 12 }}>
+      <View accessible accessibilityRole="button" accessibilityLabel="Close" accessibilityHint="Drag down or double tap to close"
+        onAccessibilityTap={drag.close} style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: 8, marginTop: -8 }}>
+        <View style={barStyle ?? { width: 44, height: 5, borderRadius: 3, backgroundColor: C.faint }} />
+      </View>
+      {children}
+    </View>
+  );
 }
 
 /** Fades in on mount. */

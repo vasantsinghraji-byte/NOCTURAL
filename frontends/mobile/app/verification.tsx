@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -8,6 +8,7 @@ import { ArrowLeft, Camera, CircleCheck, CircleDashed, Clock, ImageUp, ShieldChe
 import type { VerificationItem, VerificationStatus } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { appAlert } from '@/lib/dialog';
+import { SheetHandle, useSheetDrag } from '@/lib/motion';
 import { C, F, clay, ui } from '@/lib/theme';
 
 /**
@@ -134,6 +135,7 @@ function UploadSheet({ item, onClose, onDone }: { item: VerificationItem | null;
   const [number, setNumber] = useState('');
   const [expiry, setExpiry] = useState('');
   const [busy, setBusy] = useState(false);
+  const drag = useSheetDrag(true, onClose);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { setPhoto(null); setNumber(''); setExpiry(''); setError(null); }, [item?.kind]);
   if (!item) return null;
@@ -176,8 +178,9 @@ function UploadSheet({ item, onClose, onDone }: { item: VerificationItem | null;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+        <Animated.View onLayout={drag.onLayout} style={[{ maxHeight: '90%' }, drag.style]}>
         <ScrollView style={styles.sheet} contentContainerStyle={{ gap: 10, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
-          <Text style={[ui.display, { fontSize: 26, lineHeight: 30 }]}>{item.label}</Text>
+          <SheetHandle drag={drag}><Text style={[ui.display, { fontSize: 26, lineHeight: 30 }]}>{item.label}</Text></SheetHandle>
           {isAadhaar
             ? <Text style={[ui.body, styles.note]}>Cover the first 8 digits before you take the photo, so only the last 4 are visible. The Aadhaar app’s “masked Aadhaar” does this for you.</Text>
             : item.hint ? <Text style={ui.muted}>{item.hint}</Text> : null}
@@ -213,6 +216,7 @@ function UploadSheet({ item, onClose, onDone }: { item: VerificationItem | null;
           </Pressable>
           <Pressable onPress={onClose} style={{ alignItems: 'center', padding: 8 }} accessibilityRole="button"><Text style={ui.muted}>Cancel</Text></Pressable>
         </ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

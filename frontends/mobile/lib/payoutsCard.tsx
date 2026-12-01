@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { KeyboardAvoidingView, ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Animated, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/lib/T';
 import { Landmark, Smartphone, Wallet } from 'lucide-react-native';
 import type { PayoutSummary } from '@medrush/shared';
 import { api, describeNetworkError } from './api';
 import { inr } from './care';
 import { appAlert } from './dialog';
+import { SheetHandle, useSheetDrag } from './motion';
 import { C, F, clay, ui } from './theme';
 
 /** Partner payouts: available balance, Withdraw, payout details, recent withdrawals. */
@@ -97,6 +98,7 @@ export function PayoutsCard() {
 }
 
 function DetailsSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: () => void }) {
+  const drag = useSheetDrag(visible, onClose);
   const [method, setMethod] = useState<'UPI' | 'BANK'>('UPI');
   const [f, setF] = useState({ upiId: '', accountNumber: '', ifsc: '', accountName: '', bankName: '' });
   const [busy, setBusy] = useState(false);
@@ -121,8 +123,9 @@ function DetailsSheet({ visible, onClose, onSaved }: { visible: boolean; onClose
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={styles.overlay} onPress={onClose}>
+        <Animated.View onLayout={drag.onLayout} style={drag.style}>
         <Pressable style={styles.sheet} onPress={() => undefined}>
-          <Text style={[ui.display, { fontSize: 28 }]}>Where should we pay you?</Text>
+          <SheetHandle drag={drag}><Text style={[ui.display, { fontSize: 28 }]}>Where should we pay you?</Text></SheetHandle>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['UPI', 'BANK'] as const).map((m) => (
               <Pressable key={m} onPress={() => setMethod(m)} style={[styles.choice, method === m && styles.choiceOn]} accessibilityRole="radio" accessibilityState={{ checked: method === m }}>
@@ -146,6 +149,7 @@ function DetailsSheet({ visible, onClose, onSaved }: { visible: boolean; onClose
           </Pressable>
           <Pressable onPress={onClose} style={{ alignItems: 'center', padding: 8 }}><Text style={ui.muted}>Cancel</Text></Pressable>
         </Pressable>
+        </Animated.View>
       </Pressable>
       </KeyboardAvoidingView>
     </Modal>

@@ -12,7 +12,7 @@ import type { CareBooking, StaffDashboard, VisitOffer } from '@medrush/shared';
 import { api, describeNetworkError, getAuthToken } from '@/lib/api';
 import { STAFF_ROLES, useAuth } from '@/lib/auth';
 import { DEMO_POINT, inr } from '@/lib/care';
-import { PressScale, Rise, success, tap, warn } from '@/lib/motion';
+import { PressScale, Rise, SheetHandle, success, tap, useSheetDrag, warn } from '@/lib/motion';
 import { registerForServerPush } from '@/lib/notifications';
 import { UpdatesFeed } from '@/lib/updatesFeed';
 import * as SecureStore from 'expo-secure-store';
@@ -538,6 +538,7 @@ function OfferCard({ offer, onAccept, onDecline }: { offer: VisitOffer; onAccept
 /** Patient tells the nurse a 4-digit code at the door; the visit can't start without it. */
 function CodeSheet({ visit, onClose, onSubmit }: { visit: Visit | null; onClose: () => void; onSubmit: (code: string) => Promise<boolean> }) {
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(!!visit, onClose);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { setCode(''); }, [visit?._id]);
@@ -551,8 +552,8 @@ function CodeSheet({ visit, onClose, onSubmit }: { visit: Visit | null; onClose:
     <Modal visible={!!visit} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={styles.overlay}>
-        <View style={[styles.modal, { paddingBottom: insets.bottom + 20 }]}>
-          <View style={styles.grabber} />
+        <Animated.View onLayout={drag.onLayout} style={[styles.modal, { paddingBottom: insets.bottom + 20 }, drag.style]}>
+          <SheetHandle drag={drag} barStyle={styles.grabber} />
           <Text style={[ui.display, { fontSize: 30 }]}>Enter visit code</Text>
           <Text style={ui.body}>Ask the patient for the 4-digit code shown in their Nabz app.</Text>
           <TextInput
@@ -561,7 +562,7 @@ function CodeSheet({ visit, onClose, onSubmit }: { visit: Visit | null; onClose:
           />
           {busy && <ActivityIndicator color={C.brand} />}
           <Pressable onPress={onClose}><Text style={[ui.muted, { textAlign: 'center', fontFamily: F.bold }]}>Cancel</Text></Pressable>
-        </View>
+        </Animated.View>
       </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -580,6 +581,7 @@ function CompleteSheet({ visit, onClose, onSubmit }: {
   onSubmit: (report: { observations?: string; cashCollected?: number }) => Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(!!visit, onClose);
   const [notes, setNotes] = useState('');
   const [cash, setCash] = useState('');
   const [busy, setBusy] = useState(false);
@@ -607,8 +609,8 @@ function CompleteSheet({ visit, onClose, onSubmit }: {
     <Modal visible={!!visit} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View style={styles.overlay}>
-        <View style={[styles.modal, { paddingBottom: insets.bottom + 20 }]}>
-          <View style={styles.grabber} />
+        <Animated.View onLayout={drag.onLayout} style={[styles.modal, { paddingBottom: insets.bottom + 20 }, drag.style]}>
+          <SheetHandle drag={drag} barStyle={styles.grabber} />
           <Text style={[ui.display, { fontSize: 30 }]}>Complete visit</Text>
           <TextArea minHeight={100} value={notes} onChangeText={setNotes}
             placeholder="Visit notes for the patient: what was done, observations (optional)" maxLength={1000} />
@@ -623,7 +625,7 @@ function CompleteSheet({ visit, onClose, onSubmit }: {
             {busy ? <ActivityIndicator color={C.onBrand} /> : <Text style={ui.btnText}>Mark completed</Text>}
           </PressScale>
           <Pressable onPress={onClose}><Text style={[ui.muted, { textAlign: 'center', fontFamily: F.bold }]}>Cancel</Text></Pressable>
-        </View>
+        </Animated.View>
       </View>
       </KeyboardAvoidingView>
     </Modal>

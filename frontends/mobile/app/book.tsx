@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Text, useTr } from '@/lib/T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { inr, shortName } from '@/lib/care';
 import { pickAndUploadPrescription } from '@/lib/prescription';
 import { IconTile, serviceIcon } from '@/lib/icons';
-import { PressScale, success } from '@/lib/motion';
+import { PressScale, SheetHandle, success, useSheetDrag } from '@/lib/motion';
 import { ArrowLeft, Camera, Check, CircleCheck, CircleX, FileText, MapPin, Store, Zap } from 'lucide-react-native';
 import { TextArea } from '@/lib/fields';
 import { RecipientPicker, rememberRecipient } from '@/lib/recipients';
@@ -64,6 +64,7 @@ export default function Book() {
   // "Upload later": book now, attach the prescription from Bookings before the visit.
   const [rxLater, setRxLater] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const drag = useSheetDrag(confirming, () => setConfirming(false));
   const [busy, setBusy] = useState(false);
   // Discount code: off the service price (checked again when the visit is booked).
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
@@ -468,8 +469,8 @@ export default function Book() {
 
       <Modal visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
         <View style={styles.overlay}>
-          <View style={[styles.modal, { paddingBottom: insets.bottom + 20 }]}>
-            <View style={styles.grabber} />
+          <Animated.View onLayout={drag.onLayout} style={[styles.modal, { paddingBottom: insets.bottom + 20 }, drag.style]}>
+            <SheetHandle drag={drag} barStyle={styles.grabber} />
             <Text style={[ui.display, { fontSize: 30 }]}>{mode === 'ASAP' ? 'Book now' : 'Confirm visit'}</Text>
             <View style={styles.serviceRow}>
               <IconTile icon={serviceIcon(params.serviceType)} bg={C.card} size={46} />
@@ -494,7 +495,7 @@ export default function Book() {
               {busy ? <ActivityIndicator color={C.onBrand} /> : <Text style={ui.btnText}>{mode === 'ASAP' ? 'Find my nurse' : 'Book visit'}</Text>}
             </PressScale>
             <Pressable onPress={() => setConfirming(false)}><Text style={[ui.muted, { textAlign: 'center', fontFamily: F.bold }]}>Edit details</Text></Pressable>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </KeyboardAvoidingView>

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/lib/T';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, LocateFixed, MapPin, Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import type { SavedAddress, SlotDay } from '@medrush/shared';
 import CareArt, { WineGradient, type ArtKind } from './CareArt';
-import { PressScale, Skeleton } from './motion';
+import { PressScale, SheetHandle, Skeleton, useSheetDrag } from './motion';
 import { useTabBarSpace } from './PillTabBar';
 import { dayShort, fmtTime, fromSaved, inr, usableAddresses, type VisitPlace } from './market';
 import { C, F, IS_DARK, R, depth, ui } from './theme';
@@ -347,6 +347,7 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
   const [open, setOpen] = useState(false);
   const usable = usableAddresses(saved);
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(open, () => setOpen(false));
   return (
     <View style={[ui.card, { padding: 14, gap: 12 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -366,9 +367,8 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
-        <View style={[s.sheet, { paddingBottom: 20 + insets.bottom }]}>
-          <View style={s.grabber} />
-          <Title size={20}>Choose an address</Title>
+        <Animated.View onLayout={drag.onLayout} style={[s.sheet, { paddingBottom: 20 + insets.bottom }, drag.style]}>
+          <SheetHandle drag={drag} barStyle={s.grabber}><Title size={20}>Choose an address</Title></SheetHandle>
           {usable.map((a) => {
             const on = place.addressId === a._id;
             return (
@@ -381,7 +381,7 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
               </PressScale>
             );
           })}
-        </View>
+        </Animated.View>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -391,15 +391,15 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
 /** Slide-up sheet with a title. */
 export function BottomSheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={onClose} accessibilityLabel="Close" />
-      <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12 }}>
-        <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.faint }} />
-        <Title size={20}>{title}</Title>
+      <Animated.View onLayout={drag.onLayout} style={[{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12 }, drag.style]}>
+        <SheetHandle drag={drag}><Title size={20}>{title}</Title></SheetHandle>
         {children}
-      </View>
+      </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

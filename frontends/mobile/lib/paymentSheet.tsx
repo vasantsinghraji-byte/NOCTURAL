@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SheetHandle, useSheetDrag } from './motion';
 import { Text } from '@/lib/T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banknote, ChevronRight, CreditCard, Landmark, Smartphone } from 'lucide-react-native';
@@ -28,6 +29,7 @@ export function PaymentSheet({ visible, amount, online, allowCash = true, onPick
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const drag = useSheetDrag(visible, onClose);
   const Row = ({ method, icon, sub }: { method: PayMethod; icon: ReactNode; sub?: string }) => (
     <Pressable onPress={() => onPick(method)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
       accessibilityRole="button" accessibilityLabel={`Pay with ${PAY_METHOD_LABELS[method]}`}>
@@ -43,9 +45,11 @@ export function PaymentSheet({ visible, amount, online, allowCash = true, onPick
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.overlay} onPress={onClose}>
+        <Animated.View onLayout={drag.onLayout} style={drag.style}>
         <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]} onPress={() => undefined}>
-          <View style={styles.grabber} />
-          <Text style={styles.title}>{amount !== undefined ? `Pay ${inr(amount)}` : 'How would you like to pay?'}</Text>
+          <SheetHandle drag={drag} barStyle={styles.grabber}>
+            <Text style={styles.title}>{amount !== undefined ? `Pay ${inr(amount)}` : 'How would you like to pay?'}</Text>
+          </SheetHandle>
           <ScrollView contentContainerStyle={{ gap: 10 }} style={{ maxHeight: 520 }}>
             {online && (
               <>
@@ -77,6 +81,7 @@ export function PaymentSheet({ visible, amount, online, allowCash = true, onPick
             <Text style={styles.cancel}>Cancel</Text>
           </Pressable>
         </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );
