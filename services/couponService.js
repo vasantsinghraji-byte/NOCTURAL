@@ -86,12 +86,17 @@ function offerText(c) {
   return `${c.value}% off${c.maxDiscount ? ` (up to ₹${c.maxDiscount})` : ''}`;
 }
 
+// A code is reserved just before its order is saved, so for a moment the order
+// doesn't exist yet. Only an order missing for longer than this has really failed.
+const MISSING_ORDER_GRACE_MS = 10 * 60 * 1000;
+
 /** Give back uses whose order failed. `filter` narrows the redemptions to check. */
-async function releaseStale(filter) {
-  const open = await CouponRedemption.find({ ...filter, status: 'RESERVED' }).select('order coupon').limit(1000).lean();
+async function releaseStale(filter, now = Date.now()) {
+  const open = await CouponRedemption.find({ ...filter, status: 'RESERVED' }).select('order coupon createdAt').limit(1000).lean();
   if (!open.length) return 0;
   let released = 0;
   const byKind = new Map();
+  const reservedAt = new Map(open.map((r) => [String(r.order.id), new Date(r.createdAt).getTime()]));
   for (const r of open) {
     if (!byKind.has(r.order.kind)) byKind.set(r.order.kind, []);
     byKind.get(r.order.kind).push(r.order.id);
@@ -101,9 +106,10 @@ async function releaseStale(filter) {
     if (!def) continue;
     const Model = def.model();
     const dead = await Model.find({ _id: { $in: ids }, ...def.dead() }).select('_id').lean();
-    // An order that no longer exists can't be using the code either.
+    // An order that no longer exists can't be using the code either, unless it is
+    // still being placed: handing its use to someone else let a 1-use code go twice.
     const existing = new Set((await Model.find({ _id: { $in: ids } }).select('_id').lean()).map((o) => String(o._id)));
-    const gone = ids.filter((id) => !existing.has(String(id)));
+    const gone = ids.filter((id) => !existing.has(String(id)) && now - (reservedAt.get(String(id)) || 0) > MISSING_ORDER_GRACE_MS);
     for (const id of [...dead.map((o) => o._id), ...gone]) {
       if (await release(kind, id, 'Order did not go ahead')) released += 1;
     }

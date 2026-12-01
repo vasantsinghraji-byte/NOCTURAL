@@ -688,6 +688,9 @@ async function addItemsByPatient(orderId, patientId, { items: rawItems, prescrip
       const line = lines.find((l) => String(l.medicine) === String(med._id));
       if (line) {
         // Same medicine again: one line, at the price on screen now.
+        if (line.quantity + quantity > availability.MAX_QTY_PER_MEDICINE) {
+          throw new ValidationError(`You can order at most ${availability.MAX_QTY_PER_MEDICINE} of one medicine at a time`);
+        }
         line.quantity += quantity;
         line.unitPrice = inventory.sellingPrice;
         line.mrp = inventory.mrp;

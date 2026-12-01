@@ -233,6 +233,9 @@ async function getMedicineAvailability({ medicineId, lat, lng, quantity = 1, now
 }
 
 /** Merge duplicate lines ({A,1},{A,2} → {A,3}); validate shape. */
+/** Most of one medicine in one order (same as the per-line limit the API checks). */
+const MAX_QTY_PER_MEDICINE = 100;
+
 function normalizeCartItems(items) {
   if (!Array.isArray(items) || items.length === 0) throw new ValidationError('At least one item is required');
   const merged = new Map();
@@ -245,6 +248,10 @@ function normalizeCartItems(items) {
     merged.set(id, (merged.get(id) || 0) + qty);
   }
   if (merged.size > 50) throw new ValidationError('A cart can hold at most 50 different items');
+  // The same medicine sent as several lines still counts as one (no getting past the limit that way).
+  for (const qty of merged.values()) {
+    if (qty > MAX_QTY_PER_MEDICINE) throw new ValidationError(`You can order at most ${MAX_QTY_PER_MEDICINE} of one medicine at a time`);
+  }
   return [...merged.entries()].map(([medicineId, quantity]) => ({ medicineId, quantity }));
 }
 
@@ -401,6 +408,7 @@ function stripInternal(plan) {
 }
 
 module.exports = {
+  MAX_QTY_PER_MEDICINE,
   stripInternal,
   sellableListingFilter,
   acceptanceRate,
