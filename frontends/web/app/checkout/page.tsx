@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cart';
 import { payForOrder } from '@/lib/razorpay';
 import { loadDeliveryCoords } from '@/lib/location';
-import type { DeliveryQuote, PaymentOptions } from '@medrush/shared';
+import { deliveryFeeExtras, type DeliveryQuote, type PaymentOptions } from '@medrush/shared';
 import CouponBox, { type AppliedCoupon } from '../_components/CouponBox';
 
 const rupees = (n: number) => `₹${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -182,9 +182,9 @@ export default function CheckoutPage() {
             {!quote ? '…' : quote.deliveryFee === 0 ? 'FREE' : rupees(quote.deliveryFee)}
           </span>
         </div>
-        {quote && (quote.breakdown.surgeAmount > 0 || quote.breakdown.nightSurcharge > 0) && (
+        {deliveryFeeExtras(quote).length > 0 && (
           <p className="muted" style={{ fontSize: 12, margin: '2px 0 0' }}>
-            Includes {[quote.breakdown.surgeAmount > 0 ? `${rupees(quote.breakdown.surgeAmount)} busy-hours fee` : '', quote.breakdown.nightSurcharge > 0 ? `${rupees(quote.breakdown.nightSurcharge)} late-night fee` : ''].filter(Boolean).join(' and ')}.
+            Includes {deliveryFeeExtras(quote).map((x) => `${rupees(x.amount)} ${x.label}`).join(' and ')}.
           </p>
         )}
         {coupon && (

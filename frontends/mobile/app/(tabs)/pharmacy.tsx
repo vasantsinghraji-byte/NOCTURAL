@@ -17,7 +17,7 @@ import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { pickAndUploadPrescription, type UploadedPrescription } from '@/lib/prescription';
 import { LocalPrescription } from '@/lib/PrescriptionView';
-import type { DeliveryQuote, PayMethod, PharmacyVendor, StorefrontItem } from '@medrush/shared';
+import { deliveryFeeExtras, type DeliveryQuote, type PayMethod, type PharmacyVendor, type StorefrontItem } from '@medrush/shared';
 import { CouponField, type AppliedCoupon } from '@/lib/CouponField';
 import { ART_TONES, C, F, R, artTone, depth } from '@/lib/theme';
 import { BrandHeader } from '@/lib/BrandHeader';
@@ -548,9 +548,9 @@ export default function Pharmacy() {
               value={!isPatient ? 'At checkout' : fee === undefined ? '…' : fee === 0 ? 'FREE' : inr(fee)}
               good={fee === 0}
             />
-            {quote && (quote.breakdown.surgeAmount > 0 || quote.breakdown.nightSurcharge > 0) ? (
+            {deliveryFeeExtras(quote).length ? (
               <Text style={styles.billNote}>
-                Includes {[quote.breakdown.surgeAmount > 0 ? `${inr(quote.breakdown.surgeAmount)} busy-hours fee` : '', quote.breakdown.nightSurcharge > 0 ? `${inr(quote.breakdown.nightSurcharge)} late-night fee` : ''].filter(Boolean).join(' and ')}.
+                Includes {deliveryFeeExtras(quote).map((x) => `${inr(x.amount)} ${x.label}`).join(' and ')}.
               </Text>
             ) : null}
             {coupon ? <BillRow label={`Coupon ${coupon.code}`} value={`−${inr(coupon.discount)}`} good /> : null}
