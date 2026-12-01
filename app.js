@@ -16,6 +16,7 @@ const {
   globalRateLimiter,
   authRateLimiter,
   customerAuthRateLimiter,
+  partnerAuthRateLimiter,
   hospitalWaitlistRateLimiter,
   passwordResetRateLimiter,
   apiRateLimiter,
@@ -154,10 +155,11 @@ if (shouldApplyRateLimits) {
   app.use('/api/', apiRateLimiter);
 
   // Auth routes - Strict limits to prevent brute force attacks
-  app.use('/api/v1/auth/login', authRateLimiter);
-  app.use('/api/v1/auth/register', authRateLimiter);
+  // Partners sign in on shared mobile-carrier IPs: 30 per IP, plus each account's own lock.
+  app.use('/api/v1/auth/login', partnerAuthRateLimiter);
+  app.use('/api/v1/auth/register', partnerAuthRateLimiter);
   // Google / phone OTP sign-in (brute-force and SMS-cost protection)
-  app.use('/api/v1/auth/social', authRateLimiter);
+  app.use('/api/v1/auth/social', partnerAuthRateLimiter);
   app.use('/api/v1/auth/admin-mfa', authRateLimiter);
   // Customer sign-in had only the general API limit (750 per 15 min per IP).
   app.use('/api/v1/patients/login', customerAuthRateLimiter);
@@ -179,6 +181,8 @@ if (shouldApplyRateLimits) {
   // Payment endpoints - Critical protection by authenticated user instead of shared IP.
   app.use('/api/v1/payments', protect, paymentRateLimiter);
   app.use('/api/v1/earnings', protect, paymentRateLimiter);
+  // /payments above doesn't cover /payments-b2c (Express matches whole path segments).
+  app.use('/api/v1/payments-b2c', paymentRateLimiter);
 
   // Admin routes - Strict rate limiting
   app.use('/api/v1/admin', strictRateLimiter);

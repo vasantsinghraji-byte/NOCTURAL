@@ -81,6 +81,27 @@ async function findOrderPayment(razorpay, orderId, expectedPaise) {
 }
 
 /**
+ * After the checkout signature checks out: re-read the payment from Razorpay and
+ * make sure it pays this order, for this amount, and is captured. Accounts
+ * without auto-capture leave payments only authorised, and Razorpay hands those
+ * back to the customer by itself after a few days while we'd show them as paid.
+ * Returns the payment; throws if it doesn't match or failed.
+ */
+async function confirmPayment(razorpay, { orderId, paymentId, expectedPaise }) {
+  const pay = await razorpay.payments.fetch(paymentId);
+  const ok = pay && pay.order_id === orderId && (pay.currency || 'INR') === 'INR'
+    && (expectedPaise === undefined || Number(pay.amount) === Number(expectedPaise))
+    && ['authorized', 'captured'].includes(pay.status);
+  if (!ok) {
+    logger.warn('Razorpay payment does not match the order', { orderId, paymentId, status: pay && pay.status });
+    const { PaymentError } = require('./errors');
+    throw new PaymentError('This payment could not be confirmed for this booking');
+  }
+  if (pay.status === 'authorized') await razorpay.payments.capture(pay.id, pay.amount, pay.currency || 'INR');
+  return pay;
+}
+
+/**
  * Verify the checkout handler signature: HMAC-SHA256(order_id|payment_id, secret).
  * Constant-time comparison so the signature can't be probed byte-by-byte.
  */
@@ -106,6 +127,7 @@ function resetClient() {
 }
 
 module.exports = {
+  confirmPayment,
   findOrderPayment,
   findRefund,
   isEnabled,

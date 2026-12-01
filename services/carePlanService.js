@@ -714,6 +714,9 @@ async function verifyPayment(patientId, planId, { orderId, paymentId, signature 
     logger.logSecurity && logger.logSecurity('care_plan_payment_signature_invalid', { planId: String(planId) });
     throw new PaymentError('Payment could not be verified');
   }
+  // Pays this plan, for its amount, and is captured (not left to be returned).
+  const razorpayGateway = require('../utils/razorpayGateway');
+  await razorpayGateway.confirmPayment(razorpayGateway.getClient(), { orderId, paymentId, expectedPaise: razorpayGateway.toPaise(plan.payment.amount) });
   await markPlanPaid(plan._id, { orderId, paymentId });
   return getPlan(patientId, plan._id);
 }

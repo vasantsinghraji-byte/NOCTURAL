@@ -346,6 +346,8 @@ describe('Care marketplace part 2 (real MongoDB)', () => {
       process.env.RAZORPAY_KEY_SECRET = 'lab_test_secret';
       delete process.env.RAZORPAY_ENABLED;
       const sign = (orderId, paymentId) => crypto.createHmac('sha256', 'lab_test_secret').update(`${orderId}|${paymentId}`).digest('hex');
+      // Razorpay can't be reached from tests: it confirms the payment the signature names.
+      const confirmed = jest.spyOn(require('../../utils/razorpayGateway'), 'confirmPayment').mockImplementation(async (_client, { paymentId }) => ({ id: paymentId, status: 'captured' }));
       try {
         // Pay-at-collection orders aren't payable online.
         const cash = await api('post', '/labs/orders', 'c2', { storeId: String(stores.lab._id), serviceIds: [String(svc.tsh._id)], mode: 'CLINIC', slot: { date: ist(7), time: '09:30' } });
@@ -373,6 +375,7 @@ describe('Care marketplace part 2 (real MongoDB)', () => {
         expect(paidLate.body.code).toBe('PAID_TOO_LATE');
         expect((await LabOrder.findById(late.body.order._id)).payment.status).toBe('REFUND_PENDING');
       } finally {
+        confirmed.mockRestore();
         if (saved.id === undefined) delete process.env.RAZORPAY_KEY_ID; else process.env.RAZORPAY_KEY_ID = saved.id;
         if (saved.secret === undefined) delete process.env.RAZORPAY_KEY_SECRET; else process.env.RAZORPAY_KEY_SECRET = saved.secret;
         if (saved.on !== undefined) process.env.RAZORPAY_ENABLED = saved.on;

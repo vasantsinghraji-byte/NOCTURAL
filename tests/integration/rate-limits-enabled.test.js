@@ -5,7 +5,9 @@
  * so nothing proved they work. This suite builds the app in development mode
  * (limits on, as on staging), gives each run its own visitor IP through the
  * trusted proxy header, and checks:
- *   staff sign-in       5 failed attempts per IP, then 429
+ *   partner sign-in     30 failed attempts per IP, then 429 (shared carrier IPs, EC-BE-05);
+ *                       one account still locks itself after 10 wrong passwords
+ *   admin second step   5 failed attempts per IP, then 429
  *   customer sign-in    30 failed attempts per IP, then 429 (shared carrier IPs)
  *   isolation           another IP is not affected
  *   success not counted a correct password does not use up the allowance
@@ -24,6 +26,7 @@ describe('Rate limits enabled (real MongoDB)', () => {
   let db = false;
   let Patient;
   let patient;
+  let partner;
   const saved = {};
 
   const from = (ip, req) => req
@@ -52,6 +55,8 @@ describe('Rate limits enabled (real MongoDB)', () => {
     Patient = require('../../models/patient');
     await Patient.createIndexes();
     patient = await Patient.create({ name: 'Rate Limit Test', email: `rl.${RUN}@nabz.test`, password: PASSWORD, phone: `95${String(RUN).slice(-8)}` });
+    const User = require('../../models/user');
+    partner = await User.create({ name: 'Rate Limit Nurse', email: `rln.${RUN}@nabz.test`, password: PASSWORD, phone: `96${String(RUN).slice(-8)}`, role: 'nurse', isVerified: true });
   }, 60000);
 
   afterAll(async () => {
@@ -61,16 +66,17 @@ describe('Rate limits enabled (real MongoDB)', () => {
     }
     if (!db) return;
     if (patient) await Patient.deleteOne({ _id: patient._id });
+    if (partner) await require('../../models/user').deleteOne({ _id: partner._id });
     // Limiter windows for this run's random IPs expire on their own; remove them now anyway.
     const { COLLECTION } = require('../../middleware/mongoRateLimitStore');
     await mongoose.connection.db.collection(COLLECTION).deleteMany({ _id: { $regex: /10\.\d+\.\d+\.\d+/ } }).catch(() => undefined);
     await mongoose.disconnect();
   });
 
-  it('staff sign-in: 5 failed attempts from one IP, then 429; another IP is unaffected', async () => {
+  it('partner sign-in: 30 failed attempts from one IP (shared mobile networks), then 429; another IP is unaffected', async () => {
     if (!db) return;
     const ip = randomIp();
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 30; i += 1) {
       const r = await staffLogin(ip);
       expect(r.status).not.toBe(429);
     }
@@ -78,6 +84,23 @@ describe('Rate limits enabled (real MongoDB)', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.headers['retry-after']).toBeDefined();
     expect((await staffLogin(randomIp())).status).not.toBe(429);
+  });
+
+  it('one partner account still locks after 10 wrong passwords, even from different IPs', async () => {
+    if (!db) return;
+    for (let i = 0; i < 10; i += 1) await from(randomIp(), request(app).post('/api/v1/auth/login')).send({ email: partner.email, password: 'Wrong@12345' });
+    const right = await from(randomIp(), request(app).post('/api/v1/auth/login')).send({ email: partner.email, password: PASSWORD });
+    expect(right.status).not.toBe(200); // locked for 15 minutes, right password or not
+  });
+
+  it('admin second-step codes keep the strict limit: 5 failed attempts from one IP, then 429', async () => {
+    if (!db) return;
+    const ip = randomIp();
+    for (let i = 0; i < 5; i += 1) {
+      const r = await from(ip, request(app).post('/api/v1/auth/admin-mfa/verify')).send({ code: '000000' });
+      expect(r.status).not.toBe(429);
+    }
+    expect((await from(ip, request(app).post('/api/v1/auth/admin-mfa/verify')).send({ code: '000000' })).status).toBe(429);
   });
 
   it('customer sign-in: 30 failed attempts from one IP, then 429', async () => {

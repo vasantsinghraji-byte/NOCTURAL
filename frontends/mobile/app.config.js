@@ -29,6 +29,15 @@ const locationWhy = IS_PARTNER
 const googleServicesFile = fs.existsSync(path.join(__dirname, 'google-services.json'))
   ? './google-services.json'
   : undefined;
+// Without google-services.json the build succeeds but phones get no push (orders,
+// visit requests, calls). Set NABZ_REQUIRE_PUSH=1 for store releases to stop such a
+// build; otherwise say it loudly in the build log.
+if (!googleServicesFile) {
+  if (process.env.NABZ_REQUIRE_PUSH === '1') {
+    throw new Error('google-services.json is missing: push notifications would not work. Add it, or unset NABZ_REQUIRE_PUSH.');
+  }
+  console.warn('WARNING: google-services.json not found. This build will have NO push notifications.');
+}
 
 module.exports = {
   expo: {

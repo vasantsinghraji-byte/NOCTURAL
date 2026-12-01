@@ -31,6 +31,7 @@ const { haversineKm, toLatLng } = require('../utils/geoDistance');
 const { reserveAttempt } = require('../utils/attemptGuard');
 const { ValidationError, NotFoundError, ConflictError, PaymentError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const razorpayGateway = require('../utils/razorpayGateway');
 
 const round2 = pricingService.round2;
 const HOME_MINUTES = 20; // a home collection visit
@@ -755,13 +756,14 @@ async function verifyPayment(patientId, id, { orderId, paymentId, signature } = 
     if (logger.logSecurity) logger.logSecurity('lab_order_payment_signature_invalid', { labOrderId: String(id) });
     throw new PaymentError('Payment could not be verified');
   }
+  // Pays this booking, for its amount, and is captured (not left to be returned).
+  await razorpayGateway.confirmPayment(razorpayGateway.getClient(), { orderId, paymentId, expectedPaise: razorpayGateway.toPaise(order.payment.amount) });
   await markLabOrderPaid(order._id, { orderId, paymentId });
   return getMyLabOrder(patientId, order._id);
 }
 
 // ── Sweeps ───────────────────────────────────────────────────────────────
 
-const razorpayGateway = require('../utils/razorpayGateway');
 
 /**
  * Before an unpaid hold is cancelled: did the customer pay after all? Returns the

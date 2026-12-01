@@ -238,6 +238,22 @@ const customerAuthRateLimiter = createRateLimiter({
 });
 
 /**
+ * Partner sign-in / sign-up limiter: 30 failed attempts per 15 minutes per IP,
+ * like customers. Nurses, pharmacies and riders sign in on mobile data, where
+ * many phones share one carrier IP; 5 per IP locked out everyone on it after one
+ * person's typos. Each account still locks after repeated wrong passwords
+ * (authService LOGIN_GUARD), and admin second-step codes keep the strict limit.
+ */
+const partnerAuthRateLimiter = createRateLimiter({
+  name: 'partner-auth',
+  shared: true,
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many sign-in attempts from this network, please try again in a few minutes',
+  skipSuccessfulRequests: true
+});
+
+/**
  * Hospital waitlist limiter
  * 10 submissions per hour per IP. This is intentionally separate from auth
  * because it is a public lead form, not an account-creation endpoint.
@@ -341,11 +357,22 @@ const adaptiveRateLimiter = (req, res, next) => {
 /**
  * DDoS protection - aggressive rate limiting for suspicious IPs
  */
-const ddosProtection = (() => {
+/**
+ * Flood guard: one visitor sending more than `perMinute` requests a minute is
+ * blocked for `blockMs`. Counted per real visitor (clientIp: the website's
+ * signed forwarded IP), not per connection: every website visitor reaches the API
+ * through the web server, and many phones share one mobile-carrier IP. The old
+ * 100 a minute per connection IP, blocked for an hour, could shut the whole
+ * website out on a busy minute (EC-BE-05).
+ */
+function createDdosProtection({
+  perMinute = Number(process.env.DDOS_REQUESTS_PER_MINUTE) || 600,
+  blockMs = (Number(process.env.DDOS_BLOCK_MINUTES) || 15) * 60 * 1000
+} = {}) {
   const suspiciousIPs = new Map(); // IP -> { count, timestamp }
   const blacklistedIPs = new Set();
-  const SUSPICIOUS_THRESHOLD = 100; // requests in 1 minute
-  const BLACKLIST_DURATION = 60 * 60 * 1000; // 1 hour
+  const SUSPICIOUS_THRESHOLD = perMinute;
+  const BLACKLIST_DURATION = blockMs;
 
   return (req, res, next) => {
     // Skip DDoS gating for static asset/page GETs (served by express.static) and
@@ -362,7 +389,7 @@ const ddosProtection = (() => {
       return next();
     }
 
-    const ip = req.ip || req.connection.remoteAddress;
+    const ip = clientIp(req) || (req.connection && req.connection.remoteAddress);
 
     // Check if IP is blacklisted
     if (blacklistedIPs.has(ip)) {
@@ -399,10 +426,11 @@ const ddosProtection = (() => {
           suspiciousIPs.delete(ip);
 
           // Auto-remove from blacklist after duration
-          setTimeout(() => {
+          const unblock = setTimeout(() => {
             blacklistedIPs.delete(ip);
             logger.info('IP removed from blacklist', { ip });
           }, BLACKLIST_DURATION);
+          if (typeof unblock.unref === 'function') unblock.unref(); // never keeps the process alive
 
           return res.status(403).json({
             success: false,
@@ -425,7 +453,8 @@ const ddosProtection = (() => {
 
     next();
   };
-})();
+}
+const ddosProtection = createDdosProtection();
 
 /**
  * Rate limit bypass for trusted IPs
@@ -501,6 +530,8 @@ const getRateLimitStats = async () => {
 };
 
 module.exports = {
+  createDdosProtection,
+  partnerAuthRateLimiter,
   clientIp,
   callerKey,
   globalRateLimiter,

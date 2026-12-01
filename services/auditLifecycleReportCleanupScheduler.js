@@ -2,10 +2,18 @@ const securityAuditService = require('./securityAuditService');
 const operationalMetrics = require('../utils/operationalMetrics');
 const monitoring = require('../utils/monitoring');
 
+const { runExclusive, holdFor } = require('../utils/exclusiveRun');
 let intervalId = null;
 let running = false;
 
+// One server per interval runs it (utils/exclusiveRun.js); the others skip.
+const intervalOf = () => Number(process.env.AUDIT_LIFECYCLE_REPORT_CLEANUP_INTERVAL_MS) || 60 * 60 * 1000;
+
 async function runOnce() {
+  return runExclusive('audit-lifecycle-report-cleanup', holdFor(intervalOf()), work).catch(() => undefined);
+}
+
+async function work() {
   if (running) return;
   running = true;
   try {
