@@ -25,6 +25,13 @@ test('the root layout pads every screen for the keyboard on Android', () => {
   assert.match(layout, /<KeyboardAvoidingView style=\{\{ flex: 1 \}\} behavior=\{Platform\.OS === 'android' \? 'padding' : undefined\}>\s*<Stack/);
 });
 
+test('form screens scroll the focused field above the keyboard', () => {
+  // Screen (17 screens: addresses, store settings…) and the forms with fields low down.
+  for (const f of ['lib/marketUI.tsx', 'app/login.tsx', 'app/partner-apply.tsx', 'app/book.tsx', 'app/care/book.tsx']) {
+    assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /<FormScrollView\b/, f);
+  }
+});
+
 test('every Modal with a text field pads itself for the keyboard', () => {
   const bad: string[] = [];
   for (const file of [...sources(path.join(root, 'app')), ...sources(path.join(root, 'lib'))]) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { FormScrollView } from '@/lib/FormScrollView';
 import { Text, useTr } from '@/lib/T';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -277,7 +278,7 @@ export default function Book() {
         {steps.map((s, i) => <View key={s} style={[styles.bar, i <= stepIdx && { backgroundColor: C.ink }]} />)}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <FormScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }} keyboardShouldPersistTaps="handled">
         {service && (
           <View style={styles.serviceRow}>
             <IconTile icon={serviceIcon(service.serviceType)} bg={C.card} size={46} />
@@ -455,7 +456,7 @@ export default function Book() {
             )}
           </View>
         )}
-      </ScrollView>
+      </FormScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         <View style={{ flex: 1 }}>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { FormScrollView } from './FormScrollView';
 import { Text } from '@/lib/T';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,13 +28,13 @@ export function Screen({ children, tabBar = false, header, refreshControl }: { c
   return (
     <View style={ui.screen}>
       {header}
-      <ScrollView
+      <FormScrollView
         contentContainerStyle={{ padding: 16, paddingTop: header ? 16 : insets.top + 12, paddingBottom: tabBar ? tabSpace : 40 + insets.bottom, gap: 14 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
       >
         {children}
-      </ScrollView>
+      </FormScrollView>
     </View>
   );
 }

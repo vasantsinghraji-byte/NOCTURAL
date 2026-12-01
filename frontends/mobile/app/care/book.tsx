@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FormScrollView } from '@/lib/FormScrollView';
 import { Text } from '@/lib/T';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -224,7 +225,7 @@ export default function BookFlow() {
         </View>
       </View>
 
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 130 + insets.bottom, gap: 16 }} keyboardShouldPersistTaps="handled">
+      <FormScrollView ref={scroll} contentContainerStyle={{ padding: 16, paddingBottom: 130 + insets.bottom, gap: 16 }} keyboardShouldPersistTaps="handled">
         <View style={s.serviceRow}>
           <View style={{ flex: 1 }}>
             <Text style={s.serviceName}>{item.service.displayName}</Text>
@@ -380,7 +381,7 @@ export default function BookFlow() {
             <CallMeBack topic="BOOKING" label="Not sure? Talk to us first" />
           </Rise>
         )}
-      </ScrollView>
+      </FormScrollView>
 
       {/* Sticky footer: price so far + the next step */}
       <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>

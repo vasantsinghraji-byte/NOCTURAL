@@ -56,6 +56,8 @@ export default function RootLayout() {
             screenOptions={{
               headerStyle: { backgroundColor: C.brand },
               headerBackground: BrandHeaderBackground,
+              // Screens start below the gradient bar (not underneath it), on both platforms.
+              headerTransparent: false,
               headerTintColor: C.onHeader,
               headerTitleStyle: { fontFamily: F.heavy },
               headerTitleAlign: 'center',
