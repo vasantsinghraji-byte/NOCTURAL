@@ -96,6 +96,87 @@ router.post('/tickets/:id/close', patient, [param('id').isMongoId(), body('ratin
   res.json({ success: true, ticket: await ticketService.closeMine(pid(req), req.params.id, req.body) });
 }));
 
+// ── Support Desk (admin) ──────────────────────────────────────────────────
+const desk = require('../services/supportDeskService');
+const SupportAction = require('../models/supportAction');
+const liveBoard = require('../services/liveBoardService');
+
+router.get('/admin/tickets', area('support'),
+  [query('status').optional().isIn([...SupportTicket.STATUSES, 'ALL']), query('mine').optional().isBoolean(), query('overdue').optional().isBoolean()],
+  validate,
+  wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, ...(await desk.listTickets(req.user, { status: req.query.status || 'OPEN', mine: req.query.mine === 'true', overdue: req.query.overdue === 'true' })) });
+  }));
+
+router.get('/admin/tickets/:id', area('support'), [param('id').isMongoId()], validate, wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, ...(await desk.ticketDetail(req.user, req.params.id)) });
+}));
+
+router.post('/admin/tickets/:id/reply', area('support'),
+  [param('id').isMongoId(), body('text').isString().isLength({ min: 1, max: 1000 }), body('internal').optional().isBoolean(), body('status').optional().isIn(['IN_PROGRESS', 'WAITING_CUSTOMER'])],
+  validate,
+  wrap(async (req, res) => { res.json({ success: true, ...(await desk.reply(req.user, req.params.id, req.body, req)) }); }));
+
+router.post('/admin/tickets/:id/assign', area('support'), [param('id').isMongoId()], validate, wrap(async (req, res) => {
+  res.json({ success: true, ...(await desk.assignToMe(req.user, req.params.id)) });
+}));
+
+router.post('/admin/tickets/:id/resolve', area('support'),
+  [param('id').isMongoId(), body('kind').isIn(desk.RESOLUTION_KINDS), body('note').optional().isString().isLength({ max: 300 }), body('close').optional().isBoolean()],
+  validate,
+  wrap(async (req, res) => { res.json({ success: true, ...(await desk.resolve(req.user, req.params.id, req.body, req)) }); }));
+
+// A phone number, to call the customer, store or rider: fresh sign-in, recorded.
+router.post('/admin/tickets/:id/reveal', areaSensitive('support'), [param('id').isMongoId(), body('who').isIn(['customer', 'store', 'rider'])], validate, wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, ...(await desk.reveal(req.user, req.params.id, req.body.who, req)) });
+}));
+
+// A photo the customer attached (private file, short-lived link), recorded.
+router.get('/admin/tickets/:id/photos/:n', area('support'), [param('id').isMongoId(), param('n').isInt({ min: 0, max: 9 })], validate, wrap(async (req, res) => {
+  const key = await desk.photoKey(req.user, req.params.id, req.params.n, req);
+  res.set('Cache-Control', 'private, no-store');
+  if (storageConfig.USE_CLOUD) {
+    const url = await storageConfig.getSignedUrl(key, 300);
+    if (!url) return res.status(404).json({ success: false, message: 'Photo not found' });
+    return res.redirect(302, url);
+  }
+  return res.sendFile(storageConfig.resolveLocalFile(key));
+}));
+
+// Cancel, change rider, move store, refund, Nabz credit: fresh sign-in; limits per order.
+router.post('/admin/orders/:id/actions', areaSensitive('support'),
+  [
+    param('id').isMongoId(),
+    body('kind').isIn(SupportAction.KINDS),
+    body('amount').optional().isFloat({ min: 1, max: 50000 }),
+    body('reason').isString().isLength({ min: 5, max: 300 }),
+    body('ticketId').optional().isMongoId()
+  ],
+  validate,
+  wrap(async (req, res) => {
+    const r = await desk.act(req.user, req.params.id, req.body, req);
+    res.status(r.status === 'PENDING_APPROVAL' ? 202 : 200).json({ success: true, ...r });
+  }));
+
+router.get('/admin/approvals', area('support'), wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, approvals: await desk.pendingApprovals(req.user) });
+}));
+
+router.post('/admin/approvals/:id', areaSensitive('support'),
+  [param('id').isMongoId(), body('approve').isBoolean(), body('note').optional().isString().isLength({ max: 280 })],
+  validate,
+  wrap(async (req, res) => { res.json({ success: true, ...(await desk.decide(req.user, req.params.id, req.body, req)) }); }));
+
+// Live board: orders and requests that need a person now.
+router.get('/admin/board', area('support'), wrap(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ success: true, ...(await liveBoard.alarms()) });
+}));
+
 router.get('/admin/callbacks', area(["support","care"]), [query('status').optional().isIn([...CallbackRequest.STATUSES, 'ALL'])], validate, wrap(async (req, res) => {
   res.json({ success: true, requests: await supportService.adminList({ status: req.query.status || 'OPEN' }) });
 }));

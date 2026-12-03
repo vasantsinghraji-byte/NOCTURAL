@@ -13,7 +13,7 @@
 const ADMIN_SECTIONS = Object.freeze([
   { key: 'tower', label: 'Control tower', group: 'Operations', hint: 'Live demand and supply map, zone surge' },
   { key: 'care', label: 'Care marketplace', group: 'Operations', hint: 'Visits, plans, lab orders, refunds, catalogue' },
-  { key: 'support', label: 'Call-back requests', group: 'Operations', hint: 'Customers who asked Nabz to call' },
+  { key: 'support', label: 'Support desk', group: 'Operations', hint: 'Help requests, call-backs, live order alarms, refunds within your limit' },
   { key: 'users', label: 'Users', group: 'People', hint: 'Customers and partners, suspend or restore' },
   { key: 'partners', label: 'Partner applications', group: 'Verification', hint: 'Approve or reject people who applied to join' },
   { key: 'documents', label: 'Partner documents', group: 'Verification', hint: 'ID, licence and registration documents' },
@@ -41,6 +41,18 @@ const VERIFY_KINDS = Object.freeze([
   { key: 'HOSPITAL', label: 'Hospitals', roles: [] }
 ]);
 const KIND_KEYS = Object.freeze(VERIFY_KINDS.map((k) => k.key));
+
+/**
+ * Most money (refunds + Nabz credit) a team member may give back on one
+ * order. Above their limit an action waits for someone with a higher limit
+ * to approve it (services/supportDeskService.js). The main admin has no limit.
+ */
+const REFUND_TIERS = Object.freeze([
+  { key: 'NONE', label: 'No refunds', limit: 0 },
+  { key: 'SUPPORT', label: 'Support: up to ₹300 per order', limit: 300 },
+  { key: 'MANAGER', label: 'Manager: up to ₹2,000 per order', limit: 2000 }
+]);
+const REFUND_TIER_KEYS = Object.freeze(REFUND_TIERS.map((t) => t.key));
 
 /** Sections where the partner-type limit applies. */
 const VERIFICATION_SECTIONS = Object.freeze(['partners', 'documents', 'verification']);
@@ -89,17 +101,32 @@ function rolesForKinds(kinds) {
 const kindForRole = (role) => (VERIFY_KINDS.find((k) => k.roles.includes(role)) || {}).key || null;
 
 /** Clean a requested access set (unknown keys dropped, partner types only with a verification section). */
-function sanitizeAccess({ sections = [], partnerKinds = [] } = {}) {
+function sanitizeAccess({ sections = [], partnerKinds = [], refundTier } = {}) {
   const s = SECTION_KEYS.filter((k) => Array.isArray(sections) && sections.includes(k));
   const verifies = s.some((k) => VERIFICATION_SECTIONS.includes(k));
   const kinds = verifies ? KIND_KEYS.filter((k) => Array.isArray(partnerKinds) && partnerKinds.includes(k)) : [];
-  return { sections: s, partnerKinds: kinds };
+  // Refunds only with the support desk.
+  const tier = s.includes('support') && REFUND_TIER_KEYS.includes(refundTier) ? refundTier : 'NONE';
+  return { sections: s, partnerKinds: kinds, refundTier: tier };
+}
+
+/** Rupees this account may give back on one order (Infinity for the main admin). */
+function refundLimitFor(user) {
+  if (!user) return 0;
+  if (isFullAdmin(user)) return Infinity;
+  if (user.role !== 'ops_admin' || !hasSection(user, 'support')) return 0;
+  const tier = REFUND_TIERS.find((t) => t.key === (user.adminAccess && user.adminAccess.refundTier));
+  return tier ? tier.limit : 0;
 }
 
 /** What the website needs to draw the console for this account. */
-const accessSummary = (user) => ({ full: isFullAdmin(user), sections: sectionsFor(user), partnerKinds: kindsFor(user) });
+const accessSummary = (user) => {
+  const limit = refundLimitFor(user);
+  return { full: isFullAdmin(user), sections: sectionsFor(user), partnerKinds: kindsFor(user), refundLimit: limit === Infinity ? null : limit };
+};
 
 module.exports = {
   ADMIN_SECTIONS, SECTION_KEYS, VERIFY_KINDS, KIND_KEYS, VERIFICATION_SECTIONS,
-  isFullAdmin, sectionsFor, hasSection, kindsFor, mayVerifyKind, rolesForKinds, kindForRole, sanitizeAccess, accessSummary
+  isFullAdmin, sectionsFor, hasSection, kindsFor, mayVerifyKind, rolesForKinds, kindForRole, sanitizeAccess, accessSummary,
+  REFUND_TIERS, REFUND_TIER_KEYS, refundLimitFor
 };

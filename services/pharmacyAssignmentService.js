@@ -257,11 +257,12 @@ async function undoReservation(vendorId, reserved) {
  * Take the order away from its current store.
  *   outcome: 'REJECTED' (store declined) | 'TIMED_OUT' (store silent)
  * Returns { moved, cancelled, order } — or { changed: true } when someone
- * else moved the order first (nothing was done).
+ * else moved the order first (nothing was done), or { noStore: true } when
+ * `cancelIfNone: false` and no other store can take it (nothing was done).
  */
 async function moveOrCancel(order, {
   fromStatuses, outcome, reasonCode, note, zeroMedicineIds = [], actor = { kind: 'SYSTEM' },
-  reassign = true, requireExpired = false, now = new Date()
+  reassign = true, requireExpired = false, cancelIfNone = true, now = new Date()
 }) {
   const ops = getPharmacyOps();
   const oldVendor = order.vendor;
@@ -336,6 +337,9 @@ async function moveOrCancel(order, {
     });
     return { moved: true, order: moved };
   }
+
+  // Support moving an order by hand: leave it where it is when no other store can take it.
+  if (!cancelIfNone) return { noStore: true };
 
   // Nobody else can take it: cancel and refund in full.
   const cancelNote = outcome === 'TIMED_OUT'

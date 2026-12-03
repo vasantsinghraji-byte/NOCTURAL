@@ -111,7 +111,7 @@ router.get('/team/alerts', admin, wrap(async (req, res) => res.json({ success: t
 
 router.post('/team', adminSensitive,
   [body('name').isString().trim().isLength({ min: 2, max: 80 }), body('email').isEmail().isLength({ max: 160 }),
-    body('access.sections').isArray({ min: 1, max: 30 }), body('access.partnerKinds').optional().isArray({ max: 20 })],
+    body('access.sections').isArray({ min: 1, max: 30 }), body('access.partnerKinds').optional().isArray({ max: 20 }), body('access.refundTier').optional().isIn(['NONE', 'SUPPORT', 'MANAGER'])],
   validate,
   wrap(async (req, res) => res.status(201).json({ success: true, ...(await onboardingTeamService.create(req.user, req.body, req)) })));
 
@@ -120,7 +120,7 @@ router.patch('/team/:id', adminSensitive, [param('id').isMongoId(), body('active
 
 // What a team member can open: admin sections and partner types (fresh 2FA, audited).
 router.put('/team/:id/access', adminSensitive,
-  [param('id').isMongoId(), body('access.sections').isArray({ min: 1, max: 30 }), body('access.partnerKinds').optional().isArray({ max: 20 })],
+  [param('id').isMongoId(), body('access.sections').isArray({ min: 1, max: 30 }), body('access.partnerKinds').optional().isArray({ max: 20 }), body('access.refundTier').optional().isIn(['NONE', 'SUPPORT', 'MANAGER'])],
   validate,
   wrap(async (req, res) => res.json({ success: true, ...(await onboardingTeamService.setAccess(req.user, req.params.id, req.body.access, req)) })));
 

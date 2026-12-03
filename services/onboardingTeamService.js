@@ -26,7 +26,7 @@ const securityAuditService = require('./securityAuditService');
 const { ValidationError, NotFoundError, ConflictError } = require('../utils/errors');
 const logger = require('../utils/logger');
 const alerts = () => require('./adminAlertService');
-const { ADMIN_SECTIONS, VERIFY_KINDS, accessSummary, sanitizeAccess } = require('../constants/adminAccess');
+const { ADMIN_SECTIONS, VERIFY_KINDS, REFUND_TIERS, accessSummary, sanitizeAccess } = require('../constants/adminAccess');
 
 const ROLE = 'ops_admin';
 // Team accounts this service manages (older onboarding reviewers included).
@@ -63,7 +63,7 @@ const publicReviewer = (u) => ({
   name: u.name,
   email: u.email,
   role: u.role,
-  access: accessSummary(u),
+  access: { ...accessSummary(u), refundTier: (u.adminAccess && u.adminAccess.refundTier) || 'NONE' },
   isActive: u.isActive !== false,
   mfaEnrolled: !!(u.adminMfa && u.adminMfa.enabledAt),
   createdAt: u.createdAt,
@@ -77,7 +77,8 @@ async function list() {
     allowedDomains: allowedDomains(),
     // What the main admin can hand out (the panel's checklists).
     sections: ADMIN_SECTIONS,
-    partnerKinds: VERIFY_KINDS.map(({ key, label }) => ({ key, label }))
+    partnerKinds: VERIFY_KINDS.map(({ key, label }) => ({ key, label })),
+    refundTiers: REFUND_TIERS
   };
 }
 
