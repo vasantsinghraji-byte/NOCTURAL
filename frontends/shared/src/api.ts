@@ -1262,6 +1262,40 @@ export class MedRushApi {
     return this.request<{ success: true; request: CallbackView | null }>('GET', '/support/callback');
   }
 
+  // ── Support: help tickets on an order ─────────────────────────────────────
+  /** Photo of a damaged or wrong item; send the returned key in createTicket's photos. */
+  async uploadTicketPhoto(file: unknown, filename = 'photo.jpg'): Promise<{ success: true; key: string }> {
+    const form = new FormData();
+    form.append('ticketPhoto', file as any, filename);
+    const res = await this.send('/support/tickets/photos', { method: 'POST', headers: { Accept: 'application/json' }, body: form });
+    const text = await res.text();
+    const payload = text ? JSON.parse(text) : null;
+    if (!res.ok || (payload && payload.success === false)) {
+      throw new ApiError(res.status, (payload && payload.message) || `Upload failed (${res.status})`);
+    }
+    return payload;
+  }
+
+  createTicket(body: CreateTicketInput) {
+    return this.request<{ success: true; ticket: SupportTicketView; existing: boolean }>('POST', '/support/tickets', { body });
+  }
+
+  myTickets(contextId?: string) {
+    return this.request<{ success: true; tickets: SupportTicketView[] }>('GET', '/support/tickets', { query: contextId ? { contextId } : undefined });
+  }
+
+  myTicket(id: string) {
+    return this.request<{ success: true; ticket: SupportTicketView }>('GET', `/support/tickets/${id}`);
+  }
+
+  replyTicket(id: string, text: string) {
+    return this.request<{ success: true; ticket: SupportTicketView }>('POST', `/support/tickets/${id}/messages`, { body: { text } });
+  }
+
+  closeTicket(id: string, rating?: number) {
+    return this.request<{ success: true; ticket: SupportTicketView }>('POST', `/support/tickets/${id}/close`, { body: rating ? { rating } : {} });
+  }
+
   adminCallbacks(status: 'OPEN' | 'CALLED' | 'CLOSED' | 'ALL' = 'OPEN') {
     return this.request<{ success: true; requests: (CallbackView & { customer: string; phone: string; language: string; reveals: number; context?: { kind: string; id: string } })[] }>('GET', '/support/admin/callbacks', { query: { status } });
   }
@@ -1740,6 +1774,32 @@ export function createApiClient(opts: ApiClientOptions): MedRushApi {
   return new MedRushApi(opts);
 }
 
+export type TicketCategory = 'WHERE_IS_ORDER' | 'MISSING_ITEM' | 'WRONG_ITEM' | 'DAMAGED_ITEM' | 'RIDER_PROBLEM' | 'PAYMENT_REFUND' | 'OTHER';
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+export type TicketContextKind = 'PHARMACY_ORDER' | 'VISIT' | 'PLAN' | 'LAB_ORDER';
+export interface SupportTicketView {
+  _id: string;
+  number: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  context: { kind: TicketContextKind; id: string; label?: string };
+  items: Array<{ medicine: string; name: string; quantity: number }>;
+  description?: string;
+  photos: number;
+  dueAt: string;
+  createdAt: string;
+  resolvedAt?: string;
+  resolution: { kind: 'REFUND' | 'WALLET_CREDIT' | 'REPLACEMENT' | 'CANCELLED' | 'INFO' | 'NO_ACTION'; amount?: number; note?: string } | null;
+  rating: number | null;
+  messages: Array<{ from: 'CUSTOMER' | 'SUPPORT' | 'SYSTEM'; text: string; at: string }>;
+}
+export interface CreateTicketInput {
+  context: { kind: TicketContextKind; id: string };
+  category: TicketCategory;
+  items?: Array<{ medicine: string; quantity: number }>;
+  description?: string;
+  photos?: string[];
+}
 export type CallbackTopic = 'BOOKING' | 'VISIT' | 'MEDICINES' | 'LAB' | 'PAYMENT' | 'OTHER';
 export interface CallbackView { _id: string; topic: CallbackTopic; note?: string; status: 'OPEN' | 'CALLED' | 'CLOSED'; outcome?: string; createdAt: string; handledAt?: string }
 

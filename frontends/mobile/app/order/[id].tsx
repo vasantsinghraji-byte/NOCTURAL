@@ -11,6 +11,7 @@ import { Badge, Bill, BottomSheet, Btn, Card, Empty, Meta, Note, Screen, Title, 
 import { Skeleton } from '@/lib/motion';
 import { useSecureView } from '@/lib/secureView';
 import { ChatButton } from '@/lib/ChatButton';
+import { OrderHelp } from '@/lib/OrderHelp';
 import { SubstituteCard } from '@/lib/SubstituteCard';
 import { OrderPrescription } from '@/lib/PrescriptionView';
 import { pickAndUploadPrescription, type UploadedPrescription } from '@/lib/prescription';
@@ -271,6 +272,8 @@ function OrderDetail() {
       {!inWindow && beforePacking ? (
         <Btn variant="ghost" label={busy === 'cancel' ? 'Cancelling…' : 'Cancel order'} loading={busy === 'cancel'} onPress={cancel} />
       ) : null}
+
+      <OrderHelp order={order} />
 
       {adding && vendor ? (
         <AddItemsSheet order={order} vendorId={vendor._id} secondsLeft={secondsLeft} onClose={() => setAdding(false)}

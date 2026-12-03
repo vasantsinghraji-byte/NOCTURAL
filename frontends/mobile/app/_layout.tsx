@@ -85,6 +85,7 @@ export default function RootLayout() {
             <Stack.Screen name="labs/orders" options={{ headerShown: false }} />
             <Stack.Screen name="labs/order/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="order/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="help/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="rx/[id]" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="pharmacy-search" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
             <Stack.Screen name="product/[id]" options={{ headerShown: false }} />

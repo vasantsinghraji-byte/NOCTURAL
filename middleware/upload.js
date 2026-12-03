@@ -387,6 +387,8 @@ module.exports = {
   uploadPartnerDocument: [upload.single('partnerDocument'), validateFileType],
   // Path lab report (PDF / image) for a lab order
   uploadLabReport: [upload.single('report'), validateFileType],
+  // Photo of a damaged or wrong item for a support ticket
+  uploadTicketPhoto: [upload.single('ticketPhoto'), validateFileType],
 
   // Multiple document uploads
   uploadDocuments: [

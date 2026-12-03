@@ -86,4 +86,4 @@ async function adminUpdate(adminId, id, { status, outcome }) {
   return publicView(r);
 }
 
-module.exports = { requestCallback, myOpenCallback, adminList, adminReveal, adminUpdate, maskPhone };
+module.exports = { requestCallback, myOpenCallback, adminList, adminReveal, adminUpdate, maskPhone, maskName };

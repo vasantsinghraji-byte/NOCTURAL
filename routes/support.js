@@ -46,6 +46,56 @@ router.get('/callback', patient, wrap(async (req, res) => {
   res.json({ success: true, request: await supportService.myOpenCallback(pid(req)) });
 }));
 
+// ── Help tickets (customer) ───────────────────────────────────────────────
+const SupportTicket = require('../models/supportTicket');
+const ticketService = require('../services/supportTicketService');
+const { uploadTicketPhoto } = require('../middleware/upload');
+const storageConfig = require('../config/storage');
+
+// A photo of the damaged or wrong item; returns the key to send with the ticket.
+router.post('/tickets/photos', patient, uploadTicketPhoto, wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ success: false, message: 'Add a photo (field name: "ticketPhoto")' });
+  const stored = storageConfig.toStoredFile(req.file);
+  return res.status(201).json({ success: true, key: stored.key });
+}));
+
+router.post(
+  '/tickets',
+  patient,
+  [
+    body('category').isIn(SupportTicket.CATEGORIES),
+    body('context.kind').isIn(SupportTicket.CONTEXT_KINDS),
+    body('context.id').isMongoId(),
+    body('items').optional().isArray({ max: 50 }),
+    body('items.*.medicine').optional().isMongoId(),
+    body('items.*.quantity').optional().isInt({ min: 1, max: 100 }),
+    body('description').optional().isString().isLength({ max: 1000 }),
+    body('photos').optional().isArray({ max: ticketService.MAX_PHOTOS }),
+    body('photos.*').optional().isString().isLength({ max: 512 })
+  ],
+  validate,
+  wrap(async (req, res) => {
+    const r = await ticketService.create(pid(req), req.body);
+    res.status(r.existing ? 200 : 201).json({ success: true, ...r });
+  })
+);
+
+router.get('/tickets', patient, [query('contextId').optional().isMongoId()], validate, wrap(async (req, res) => {
+  res.json({ success: true, tickets: await ticketService.listMine(pid(req), { contextId: req.query.contextId }) });
+}));
+
+router.get('/tickets/:id', patient, [param('id').isMongoId()], validate, wrap(async (req, res) => {
+  res.json({ success: true, ticket: await ticketService.getMine(pid(req), req.params.id) });
+}));
+
+router.post('/tickets/:id/messages', patient, [param('id').isMongoId(), body('text').isString().isLength({ min: 1, max: 1000 })], validate, wrap(async (req, res) => {
+  res.json({ success: true, ticket: await ticketService.reply(pid(req), req.params.id, req.body.text) });
+}));
+
+router.post('/tickets/:id/close', patient, [param('id').isMongoId(), body('rating').optional().isInt({ min: 1, max: 5 })], validate, wrap(async (req, res) => {
+  res.json({ success: true, ticket: await ticketService.closeMine(pid(req), req.params.id, req.body) });
+}));
+
 router.get('/admin/callbacks', area(["support","care"]), [query('status').optional().isIn([...CallbackRequest.STATUSES, 'ALL'])], validate, wrap(async (req, res) => {
   res.json({ success: true, requests: await supportService.adminList({ status: req.query.status || 'OPEN' }) });
 }));

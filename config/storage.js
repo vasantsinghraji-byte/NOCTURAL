@@ -16,7 +16,10 @@ const FIELD_UPLOAD_FOLDERS = {
   // uploader's own prescription (see pharmacyService.createOrder).
   prescription: (req) => `prescriptions/${req.user._id}`,
   // Partner verification documents: private, per partner.
-  partnerDocument: (req) => `partner-documents/${req.user._id}`
+  partnerDocument: (req) => `partner-documents/${req.user._id}`,
+  // Photos for a support ticket (damaged / wrong item): private, per customer
+  // (services/supportTicketService.js isOwnTicketPhoto).
+  ticketPhoto: (req) => `support-tickets/${req.user._id}`
 };
 
 const getUploadFolder = (req, file) => {
