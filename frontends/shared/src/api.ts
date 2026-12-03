@@ -93,6 +93,7 @@ import type {
   PartnerKind,
   OnboardingReviewer,
   AdminSection,
+  RefundTier,
   PartnerDocumentKind,
   VerificationStatus,
   SubstituteOption
@@ -1153,16 +1154,17 @@ export class MedRushApi {
       success: true; reviewers: OnboardingReviewer[]; allowedDomains: string[];
       sections: Array<{ key: AdminSection; label: string; group: string; hint: string }>;
       partnerKinds: Array<{ key: string; label: string }>;
+      refundTiers?: Array<{ key: RefundTier; label: string; limit: number }>;
     }>('GET', '/onboarding/team');
   }
 
   /** The team member sets their own password through the emailed one-time link. */
-  onboardingAddReviewer(body: { name: string; email: string; access: { sections: AdminSection[]; partnerKinds: string[] } }) {
+  onboardingAddReviewer(body: { name: string; email: string; access: { sections: AdminSection[]; partnerKinds: string[]; refundTier?: RefundTier } }) {
     return this.request<{ success: true; reviewer: OnboardingReviewer; invite: { sent: boolean; link?: string } }>('POST', '/onboarding/team', { body });
   }
 
   /** Change what a team member can open (sections and partner types). */
-  onboardingSetAccess(id: string, access: { sections: AdminSection[]; partnerKinds: string[] }) {
+  onboardingSetAccess(id: string, access: { sections: AdminSection[]; partnerKinds: string[]; refundTier?: RefundTier }) {
     return this.request<{ success: true; reviewer: OnboardingReviewer }>('PUT', `/onboarding/team/${id}/access`, { body: { access } });
   }
 
@@ -1290,6 +1292,54 @@ export class MedRushApi {
 
   replyTicket(id: string, text: string) {
     return this.request<{ success: true; ticket: SupportTicketView }>('POST', `/support/tickets/${id}/messages`, { body: { text } });
+  }
+
+  // ── Support Desk (admin) ──────────────────────────────────────────────────
+  adminDeskTickets(params: { status?: TicketStatus | 'OPEN' | 'ALL'; mine?: boolean; overdue?: boolean } = {}) {
+    return this.request<{ success: true; tickets: DeskTicketRow[]; counts: { open: number; overdue: number; mine: number } }>('GET', '/support/admin/tickets', {
+      query: { status: params.status || 'OPEN', ...(params.mine ? { mine: 'true' } : {}), ...(params.overdue ? { overdue: 'true' } : {}) }
+    });
+  }
+
+  adminDeskTicket(id: string) {
+    return this.request<{ success: true } & DeskTicketDetail>('GET', `/support/admin/tickets/${id}`);
+  }
+
+  adminDeskReply(id: string, body: { text: string; internal?: boolean; status?: 'IN_PROGRESS' | 'WAITING_CUSTOMER' }) {
+    return this.request<{ success: true } & DeskTicketDetail>('POST', `/support/admin/tickets/${id}/reply`, { body });
+  }
+
+  adminDeskAssign(id: string) {
+    return this.request<{ success: true } & DeskTicketDetail>('POST', `/support/admin/tickets/${id}/assign`);
+  }
+
+  adminDeskResolve(id: string, body: { kind: DeskResolution; note?: string; close?: boolean }) {
+    return this.request<{ success: true } & DeskTicketDetail>('POST', `/support/admin/tickets/${id}/resolve`, { body });
+  }
+
+  adminDeskReveal(id: string, who: 'customer' | 'store' | 'rider') {
+    return this.request<{ success: true; phone: string; name?: string }>('POST', `/support/admin/tickets/${id}/reveal`, { body: { who } });
+  }
+
+  /** Link that opens a customer's ticket photo (private; cookies authenticate it). */
+  adminDeskPhotoUrl(id: string, n: number) {
+    return this.buildUrl(`/support/admin/tickets/${id}/photos/${n}`);
+  }
+
+  adminDeskAction(orderId: string, body: { kind: DeskActionKind; amount?: number; reason: string; ticketId?: string }) {
+    return this.request<{ success: true; status: 'DONE' | 'PENDING_APPROVAL'; result?: string; action: { _id: string; kind: DeskActionKind; amount: number } }>('POST', `/support/admin/orders/${orderId}/actions`, { body });
+  }
+
+  adminDeskApprovals() {
+    return this.request<{ success: true; approvals: DeskApproval[] }>('GET', '/support/admin/approvals');
+  }
+
+  adminDeskDecide(id: string, approve: boolean, note?: string) {
+    return this.request<{ success: true; status: string; result?: string }>('POST', `/support/admin/approvals/${id}`, { body: { approve, ...(note ? { note } : {}) } });
+  }
+
+  adminLiveBoard() {
+    return this.request<{ success: true; alarms: LiveAlarm[]; counts: Record<string, number>; at: string }>('GET', '/support/admin/board');
   }
 
   closeTicket(id: string, rating?: number) {
@@ -1799,6 +1849,47 @@ export interface CreateTicketInput {
   items?: Array<{ medicine: string; quantity: number }>;
   description?: string;
   photos?: string[];
+}
+export type DeskActionKind = 'CANCEL' | 'CHANGE_RIDER' | 'MOVE_STORE' | 'REFUND' | 'WALLET_CREDIT';
+export type DeskResolution = 'REFUND' | 'WALLET_CREDIT' | 'REPLACEMENT' | 'CANCELLED' | 'INFO' | 'NO_ACTION';
+export interface DeskTicketRow {
+  _id: string; number: string; category: TicketCategory; status: TicketStatus;
+  context: { kind: TicketContextKind; id: string; label?: string };
+  dueAt: string; overdue: boolean; assignee: string | null; createdAt: string; lastMessageAt: string; items: number; photos: number;
+}
+export interface DeskTicketDetail {
+  ticket: DeskTicketRow & {
+    description?: string;
+    items: Array<{ medicine: string; name: string; quantity: number }>;
+    messages: Array<{ _id: string; from: 'CUSTOMER' | 'SUPPORT' | 'SYSTEM'; text: string; internal: boolean; at: string }>;
+    resolution: { kind: DeskResolution; amount?: number; note?: string } | null;
+    rating: number | null;
+  };
+  customer: { name: string; phone: string } | null;
+  order: null | {
+    _id: string; orderNumber: string; status: string; deliveryStatus: string | null; fulfilment: string;
+    paymentMode: 'PREPAID' | 'COD'; paymentStatus: string; coldChain: boolean;
+    items: Array<{ medicine: string; name: string; quantity: number; lineTotal: number; status: string }>;
+    amounts: { itemsSubtotal: number; deliveryFee?: number; discount?: number; total: number; originalTotal?: number; refunded?: number; credit?: number };
+    refunds: Array<{ amount: number; reason?: string; status: string; createdAt: string; doneAt?: string }>;
+    timeline: Array<{ status: string; at: string; note?: string }>;
+    eta: { promisedAt?: string } | null;
+    createdAt: string; refundableOnline: number; canCancel: boolean; canMoveStore: boolean; canChangeRider: boolean;
+  };
+  store: { name: string; phone: string; area?: string } | null;
+  rider: { name: string; phone: string; lastSeenAt: string | null; location: { lat: number; lng: number } | null } | null;
+  actions: Array<{ _id: string; kind: DeskActionKind; amount: number; reason: string; status: string; requestedBy: string; decidedBy: string | null; result?: string; createdAt: string }>;
+  money: { given: number; myLimit: number | null; leftForMe: number | null } | null;
+}
+export interface DeskApproval {
+  _id: string; kind: DeskActionKind; amount: number; reason: string; order: string; orderNumber: string | null; ticket: string | null;
+  requestedBy: string; createdAt: string; mine: boolean; canApprove: boolean;
+}
+export interface LiveAlarm {
+  kind: 'STORE_NOT_ACCEPTING' | 'NO_RIDER' | 'RIDER_STOPPED' | 'LATE' | 'REFUND_STUCK' | 'TICKET_OVERDUE';
+  severity: 'RED' | 'AMBER';
+  orderId: string | null; orderNumber: string | null; ticketId?: string; ticketNumber?: string;
+  minutes: number; since: string; detail: string;
 }
 export type CallbackTopic = 'BOOKING' | 'VISIT' | 'MEDICINES' | 'LAB' | 'PAYMENT' | 'OTHER';
 export interface CallbackView { _id: string; topic: CallbackTopic; note?: string; status: 'OPEN' | 'CALLED' | 'CLOSED'; outcome?: string; createdAt: string; handledAt?: string }

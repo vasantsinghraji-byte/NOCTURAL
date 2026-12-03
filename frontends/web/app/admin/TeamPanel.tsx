@@ -2,13 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
-import type { AdminSection, OnboardingReviewer } from '@medrush/shared';
+import type { AdminSection, OnboardingReviewer, RefundTier } from '@medrush/shared';
 
 type SectionInfo = { key: AdminSection; label: string; group: string; hint: string };
 type KindInfo = { key: string; label: string };
-type Access = { sections: AdminSection[]; partnerKinds: string[] };
+type Access = { sections: AdminSection[]; partnerKinds: string[]; refundTier: RefundTier };
+type TierInfo = { key: RefundTier; label: string; limit: number };
 const VERIFY_SECTIONS: AdminSection[] = ['partners', 'documents', 'verification'];
-const EMPTY: Access = { sections: [], partnerKinds: [] };
+const EMPTY: Access = { sections: [], partnerKinds: [], refundTier: 'NONE' };
+const DEFAULT_TIERS: TierInfo[] = [
+  { key: 'NONE', label: 'No refunds', limit: 0 },
+  { key: 'SUPPORT', label: 'Support: up to ₹300 per order', limit: 300 },
+  { key: 'MANAGER', label: 'Manager: up to ₹2,000 per order', limit: 2000 }
+];
 
 /**
  * Admin team (main admin only): add people and choose exactly which parts of
@@ -20,6 +26,7 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
   const [team, setTeam] = useState<OnboardingReviewer[] | null>(null);
   const [sections, setSections] = useState<SectionInfo[]>([]);
   const [kinds, setKinds] = useState<KindInfo[]>([]);
+  const [tiers, setTiers] = useState<TierInfo[]>(DEFAULT_TIERS);
   const [domains, setDomains] = useState<string[]>([]);
   const [form, setForm] = useState({ name: '', email: '' });
   const [access, setAccess] = useState<Access>(EMPTY);
@@ -31,7 +38,7 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
 
   const load = useCallback(() => {
     api.onboardingTeam().then((r) => {
-      setTeam(r.reviewers); setDomains(r.allowedDomains); setSections(r.sections); setKinds(r.partnerKinds);
+      setTeam(r.reviewers); setDomains(r.allowedDomains); setSections(r.sections); setKinds(r.partnerKinds); if (r.refundTiers) setTiers(r.refundTiers);
     }).catch((e) => setError(e.message));
   }, []);
   useEffect(load, [load]);
@@ -114,7 +121,7 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
               placeholder={domains[0] ? `name@${domains[0]}` : 'name@company.com'} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} required />
           </div>
         </div>
-        <AccessEditor sections={sections} kinds={kinds} value={access} onChange={setAccess} idPrefix="new" />
+        <AccessEditor sections={sections} kinds={kinds} tiers={tiers} value={access} onChange={setAccess} idPrefix="new" />
         <button className="btn" type="submit" disabled={!access.sections.length} style={{ marginTop: 14 }}>Add &amp; send set-password link</button>
       </form>
 
@@ -132,7 +139,7 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
 
             {editing?.id === r._id ? (
               <>
-                <AccessEditor sections={sections} kinds={kinds} value={editing.access} onChange={(a) => setEditing({ id: r._id, access: a })} idPrefix={r._id} />
+                <AccessEditor sections={sections} kinds={kinds} tiers={tiers} value={editing.access} onChange={(a) => setEditing({ id: r._id, access: a })} idPrefix={r._id} />
                 <div className="review-actions">
                   <button className="btn" onClick={saveAccess} disabled={!editing.access.sections.length}>Save access</button>
                   <button className="btn secondary" onClick={() => setEditing(null)}>Cancel</button>
@@ -145,6 +152,12 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
                   <div className="access-chips">
                     {r.access.sections.length ? r.access.sections.map((s) => <span key={s} className="access-chip">{labelOf[s] || s}</span>) : <span className="muted">Nothing yet</span>}
                   </div>
+                  {r.access.sections.includes('support') && (
+                    <>
+                      <span className="access-label">Refunds</span>
+                      <div className="access-chips"><span className="access-chip kind">{(tiers.find((t) => t.key === (r.access.refundTier || 'NONE')) || tiers[0]).label}</span></div>
+                    </>
+                  )}
                   {r.access.sections.some((s) => VERIFY_SECTIONS.includes(s)) && (
                     <>
                       <span className="access-label">Verifies</span>
@@ -162,7 +175,7 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
                   {r.role === 'onboarding_reviewer' && <><dt>Account</dt><dd>Older onboarding reviewer</dd></>}
                 </dl>
                 <div className="review-actions">
-                  {r.isActive && <button className="btn" onClick={() => setEditing({ id: r._id, access: { sections: r.access.sections, partnerKinds: r.access.partnerKinds || kinds.map((k) => k.key) } })}>Edit access</button>}
+                  {r.isActive && <button className="btn" onClick={() => setEditing({ id: r._id, access: { sections: r.access.sections, partnerKinds: r.access.partnerKinds || kinds.map((k) => k.key), refundTier: r.access.refundTier || 'NONE' } })}>Edit access</button>}
                   {r.isActive && <button className="btn secondary" onClick={() => resend(r)}>Send new link</button>}
                   {r.isActive
                     ? <button className="btn secondary danger" onClick={() => setActive(r, false)}>Suspend</button>
@@ -178,8 +191,8 @@ export default function TeamPanel({ sensitive }: { sensitive: (action: () => Pro
 }
 
 /** Section checkboxes grouped by area, plus partner types when a verification section is on. */
-function AccessEditor({ sections, kinds, value, onChange, idPrefix }: {
-  sections: SectionInfo[]; kinds: KindInfo[]; value: Access; onChange: (a: Access) => void; idPrefix: string;
+function AccessEditor({ sections, kinds, tiers, value, onChange, idPrefix }: {
+  sections: SectionInfo[]; kinds: KindInfo[]; tiers: TierInfo[]; value: Access; onChange: (a: Access) => void; idPrefix: string;
 }) {
   const groups = useMemo(() => {
     const out: Array<{ group: string; items: SectionInfo[] }> = [];
@@ -221,6 +234,20 @@ function AccessEditor({ sections, kinds, value, onChange, idPrefix }: {
             ))}
           </div>
           {!value.partnerKinds.length && <p className="muted" style={{ margin: '6px 0 0' }}>Pick at least one partner type.</p>}
+        </fieldset>
+      )}
+      {value.sections.includes('support') && (
+        <fieldset className="access-group kinds">
+          <legend>How much can they give back on one order?</legend>
+          <div className="kind-row" role="radiogroup">
+            {tiers.map((t) => (
+              <label key={t.key} className={`kind-chip ${value.refundTier === t.key ? 'on' : ''}`} htmlFor={`${idPrefix}-t-${t.key}`}>
+                <input id={`${idPrefix}-t-${t.key}`} type="radio" name={`${idPrefix}-tier`} checked={value.refundTier === t.key} onChange={() => onChange({ ...value, refundTier: t.key })} />
+                {t.label}
+              </label>
+            ))}
+          </div>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Refunds and Nabz credit together. Above it, someone with a higher limit approves. You (main admin) have no limit.</p>
         </fieldset>
       )}
     </div>

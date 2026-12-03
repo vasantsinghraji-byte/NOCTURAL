@@ -15,7 +15,7 @@ import MarketplacePanel from './MarketplacePanel';
 import AdsSettingsPanel from './AdsSettingsPanel';
 import PostsPanel from './PostsPanel';
 import HeatmapPanel from './HeatmapPanel';
-import CallbacksPanel from './CallbacksPanel';
+import SupportDeskPanel from './SupportDeskPanel';
 import TeamPanel from './TeamPanel';
 import PlansPanel from './PlansPanel';
 import CouponsPanel from './CouponsPanel';
@@ -36,7 +36,7 @@ type View = AdminSection | 'team';
 const SECTIONS: Array<{ key: View; label: string; group: string; hint: string; icon: LucideIcon }> = [
   { key: 'tower', label: 'Control tower', group: 'Operations', hint: 'Live demand and supply map, zone surge', icon: Radar },
   { key: 'care', label: 'Care marketplace', group: 'Operations', hint: 'Visits, plans, lab orders, refunds, catalogue', icon: HeartPulse },
-  { key: 'support', label: 'Call-back requests', group: 'Operations', hint: 'Customers who asked Nabz to call', icon: PhoneCall },
+  { key: 'support', label: 'Support desk', group: 'Operations', hint: 'Help requests, live order alarms, refunds, call-backs', icon: PhoneCall },
   { key: 'users', label: 'Users', group: 'People', hint: 'Customers and partners, suspend or restore', icon: Users },
   { key: 'partners', label: 'Partner applications', group: 'Verification', hint: 'Approve or reject people who applied to join', icon: FileSignature },
   { key: 'documents', label: 'Partner documents', group: 'Verification', hint: 'ID, licence and registration documents', icon: FileText },
@@ -233,7 +233,7 @@ export default function AdminConsole() {
           {view === 'vendors' && <PharmacyOpsPanel sensitive={sensitive} />}
           {view === 'tower' && <HeatmapPanel />}
           {view === 'care' && <MarketplacePanel sensitive={sensitive} />}
-          {view === 'support' && <CallbacksPanel sensitive={sensitive} />}
+          {view === 'support' && <SupportDeskPanel sensitive={sensitive} />}
           {view === 'ads' && <AdsSettingsPanel sensitive={sensitive} />}
           {view === 'posts' && <PostsPanel />}
           {view === 'partners' && <ApplicationsPanel sensitive={sensitive} />}

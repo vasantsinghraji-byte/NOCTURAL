@@ -30,7 +30,12 @@ export interface AdminAccess {
   full: boolean;
   sections: AdminSection[];
   partnerKinds: string[] | null;
+  /** Most rupees they may give back on one order (refunds + credit); null = no limit (main admin). */
+  refundLimit?: number | null;
+  /** Refund level the main admin gave them (team list only). */
+  refundTier?: RefundTier;
 }
+export type RefundTier = 'NONE' | 'SUPPORT' | 'MANAGER';
 
 export type MedicineForm =
   | 'TABLET' | 'CAPSULE' | 'SYRUP' | 'SUSPENSION' | 'INJECTION' | 'DROPS'
