@@ -5,7 +5,7 @@
  */
 
 const mongoose = require('mongoose');
-const { hashPassword, comparePassword } = require('@nocturnal/shared').passwordHash;
+const { hashPassword, comparePassword, upgradeAfterSignIn } = require('@nocturnal/shared').passwordHash;
 
 const PatientSchema = new mongoose.Schema({
   // Basic Information
@@ -339,7 +339,9 @@ PatientSchema.pre('save', async function() {
 // Compare password method
 PatientSchema.methods.comparePassword = async function(candidatePassword) {
   try {
-    return comparePassword(candidatePassword, this.password);
+    const ok = await comparePassword(candidatePassword, this.password);
+    if (ok) await upgradeAfterSignIn(this, candidatePassword); // bcrypt → Argon2id, once
+    return ok;
   } catch (error) {
     throw new Error('Password comparison failed', { cause: error });
   }

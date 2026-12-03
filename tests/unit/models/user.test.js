@@ -232,8 +232,7 @@ describe('User Model - Password Handling', () => {
     const user = await User.create(userData);
 
     expect(user.password).not.toBe(plainPassword);
-    expect(user.password).toHaveLength(60); // bcrypt hash length
-    expect(user.password).toMatch(/^\$2[aby]\$/); // bcrypt format
+    expect(user.password).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/); // Argon2id (utils/passwordHash.js)
   });
 
   test('should not hash password if not modified', async () => {

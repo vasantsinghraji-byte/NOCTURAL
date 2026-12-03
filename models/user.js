@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { hashPassword, comparePassword } = require('../utils/passwordHash');
+const { hashPassword, comparePassword, upgradeAfterSignIn } = require('../utils/passwordHash');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { STAFF_ROLES, SPECIALIZATIONS, EMPLOYMENT_STATUSES, SHIFT_PREFERENCES } = require('../constants/enums');
 const logger = require('../utils/logger');
@@ -281,6 +281,8 @@ const UserSchema = new mongoose.Schema({
   adminAccess: {
     sections: { type: [String], default: undefined },
     partnerKinds: { type: [String], default: undefined },
+    // Most money they may give back on one order (constants/adminAccess.js REFUND_TIERS).
+    refundTier: { type: String, enum: ['NONE', 'SUPPORT', 'MANAGER'] },
     updatedAt: Date,
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
   },
@@ -486,7 +488,9 @@ UserSchema.methods.getDecryptedBankDetails = function() {
 // Compare password method
 UserSchema.methods.comparePassword = async function(candidatePassword) {
   try {
-    return comparePassword(candidatePassword, this.password);
+    const ok = await comparePassword(candidatePassword, this.password);
+    if (ok) await upgradeAfterSignIn(this, candidatePassword); // bcrypt → Argon2id, once
+    return ok;
   } catch (error) {
     throw new Error('Password comparison failed', { cause: error });
   }
