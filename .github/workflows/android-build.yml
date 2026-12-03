@@ -1,0 +1,90 @@
+name: Android app builds
+
+# Builds both Android apps (Nabz and Nabz Partner) the way a release is built:
+# Expo prebuild, then Gradle assembleRelease. Type checks and unit tests in ci.yml
+# can't see native breakage (Gradle/AGP/JDK versions, native modules, manifest
+# merges), which otherwise only shows up on a developer's machine. Signed with
+# the template's debug key: this checks the build, it doesn't produce a store file.
+# Runs only when the app or its shared code changes (an Android build is slow).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main, develop, "feature/**" ]
+    paths:
+      - "frontends/mobile/**"
+      - "frontends/shared/**"
+      - ".github/workflows/android-build.yml"
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android build (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [ customer, partner ]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # commit count = versionCode
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+          cache-dependency-path: frontends/mobile/package-lock.json
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install app dependencies
+        run: npm ci --prefix frontends/mobile
+
+      - name: Expo prebuild
+        working-directory: frontends/mobile
+        run: |
+          if [ "${{ matrix.variant }}" = partner ]; then export APP_VARIANT=partner; fi
+          npx expo prebuild --platform android --clean --no-install
+        env:
+          NABZ_VERSION_CODE: ${{ github.run_number }}
+          EXPO_PUBLIC_ALLOW_SERVER_OVERRIDE: 'false'
+          MEDRUSH_ALLOW_CLEARTEXT: 'false'
+          CI: '1'
+
+      - name: Gradle assembleRelease
+        working-directory: frontends/mobile/android
+        run: |
+          if [ "${{ matrix.variant }}" = partner ]; then export APP_VARIANT=partner; fi
+          ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
+        env:
+          NABZ_VERSION_CODE: ${{ github.run_number }}
+          NODE_ENV: production
+          CI: '1'
+
+      # Google Play refuses new apps and updates below target SDK 36.
+      - name: Check package, target SDK and versionCode
+        run: |
+          apk=frontends/mobile/android/app/build/outputs/apk/release/app-release.apk
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          badging=$("$aapt2" dump badging "$apk")
+          echo "$badging" | head -3
+          want=app.medrush.mobile; [ "${{ matrix.variant }}" = partner ] && want=app.medrush.partner
+          echo "$badging" | grep -q "package: name='$want'" || { echo "::error::package is not $want"; exit 1; }
+          echo "$badging" | grep -q "versionCode='${{ github.run_number }}'" || { echo "::error::versionCode is not NABZ_VERSION_CODE"; exit 1; }
+          target=$(echo "$badging" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'.*/\1/p")
+          [ "${target:-0}" -ge 36 ] || { echo "::error::targetSdkVersion $target is below 36"; exit 1; }

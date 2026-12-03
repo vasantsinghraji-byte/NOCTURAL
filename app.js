@@ -15,6 +15,8 @@ const metricsRouter = require('./routes/admin/metrics');
 const {
   globalRateLimiter,
   authRateLimiter,
+  customerAuthRateLimiter,
+  partnerAuthRateLimiter,
   hospitalWaitlistRateLimiter,
   passwordResetRateLimiter,
   apiRateLimiter,
@@ -41,10 +43,11 @@ const { protect } = require('./middleware/auth');
 
 // Import error handler
 const errorHandler = require('./middleware/errorHandler');
+const { NotFoundError } = require('./utils/errors');
 
 // Request correlation ID, centralized request limits, and safe response wrapping
 const requestId = require('./middleware/requestId');
-const { MAX_CONTENT_LENGTH } = require('./config/requestLimits');
+const { MAX_CONTENT_LENGTH, JSON_BODY_LIMIT, bytesToExpressLimit } = require('./config/requestLimits');
 const { wrapResponseMethod } = require('./utils/responseOverride');
 
 const app = express();
@@ -95,7 +98,14 @@ const applyApiCors = (req, res, next) => {
     return next();
   }
 
-  return cors(corsOptions)(req, res, next);
+  return cors(corsOptions)(req, res, (err) => {
+    // A disallowed origin is a client error, not a server fault: answer 403
+    // (the warning is already logged by corsConfig) instead of a 500 + error log.
+    if (err && err.message === 'Not allowed by CORS') {
+      return res.status(403).json({ success: false, message: 'Origin not allowed' });
+    }
+    return next(err);
+  });
 };
 // Express 5 matches a RegExp use-mount against the FULL path, so the pattern
 // needs the trailing `.*` — without it this layer matches nothing and every
@@ -103,9 +113,11 @@ const applyApiCors = (req, res, next) => {
 app.use(/^\/api(?:\/|$).*/i, applyApiCors);
 app.options(/^\/api(?:\/|$).*/i, applyApiCors);
 
-// 2. Enforce HTTPS in production (redirect HTTP to HTTPS)
+// 2. Enforce HTTPS in production (redirect HTTP to HTTPS). Platform health
+// probes (App Runner, ALB, Docker HEALTHCHECK) call the container over plain
+// HTTP with no X-Forwarded-Proto, so a redirect there would mark it unhealthy.
 if (!isTest) {
-  app.use(enforceHTTPS);
+  app.use((req, res, next) => (isHealthCheckPath(req) ? next() : enforceHTTPS(req, res, next)));
 }
 
 // 3. Enhanced Security Headers (CSP, HSTS, X-Frame-Options, etc.)
@@ -143,8 +155,17 @@ if (shouldApplyRateLimits) {
   app.use('/api/', apiRateLimiter);
 
   // Auth routes - Strict limits to prevent brute force attacks
-  app.use('/api/v1/auth/login', authRateLimiter);
-  app.use('/api/v1/auth/register', authRateLimiter);
+  // Partners sign in on shared mobile-carrier IPs: 30 per IP, plus each account's own lock.
+  app.use('/api/v1/auth/login', partnerAuthRateLimiter);
+  app.use('/api/v1/auth/register', partnerAuthRateLimiter);
+  // Google / phone OTP sign-in (brute-force and SMS-cost protection)
+  app.use('/api/v1/auth/social', partnerAuthRateLimiter);
+  app.use('/api/v1/auth/admin-mfa', authRateLimiter);
+  // Customer sign-in had only the general API limit (750 per 15 min per IP).
+  app.use('/api/v1/patients/login', customerAuthRateLimiter);
+  app.use('/api/v1/patients/register', customerAuthRateLimiter);
+  app.use('/api/v1/auth/password/reset', authRateLimiter);
+  app.use('/api/v1/auth/password/check', authRateLimiter);
   app.use('/api/v1/hospital-waitlist', hospitalWaitlistRateLimiter);
   app.use('/api/v1/auth/forgot-password', passwordResetRateLimiter);
   app.use('/api/v1/auth/reset-password', passwordResetRateLimiter);
@@ -160,6 +181,8 @@ if (shouldApplyRateLimits) {
   // Payment endpoints - Critical protection by authenticated user instead of shared IP.
   app.use('/api/v1/payments', protect, paymentRateLimiter);
   app.use('/api/v1/earnings', protect, paymentRateLimiter);
+  // /payments above doesn't cover /payments-b2c (Express matches whole path segments).
+  app.use('/api/v1/payments-b2c', paymentRateLimiter);
 
   // Admin routes - Strict rate limiting
   app.use('/api/v1/admin', strictRateLimiter);
@@ -183,8 +206,9 @@ app.use((req, res, next) => {
 });
 
 // Body parser with size limits
-app.use(express.json({ limit: '10kb' })); // Limit JSON payload size
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+// Body size limit for JSON and forms (config/requestLimits.js, JSON_BODY_LIMIT).
+app.use(express.json({ limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
+app.use(express.urlencoded({ extended: true, limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
 
 // Enhanced NoSQL injection sanitization
 const { sanitizationMiddleware, detectMongoOperators } = require('./utils/sanitization');
@@ -243,6 +267,20 @@ if (!isTest) {
   });
 }
 
+// Optional: send browsers that open the API host to the Nabz website instead of
+// the legacy Nocturnal pages (e.g. WEB_REDIRECT_URL=http://localhost:3000 in dev).
+// Unset by default, so the legacy frontend and its contract tests are unchanged.
+const WEB_REDIRECT_URL = (process.env.WEB_REDIRECT_URL || '').replace(/\/+$/, '');
+if (/^https?:\/\/[^\s/]+$/i.test(WEB_REDIRECT_URL)) {
+  const NABZ_PATHS = new Set(['/', '/login', '/signup', '/register', '/forgot-password', '/reset-password', '/pharmacy', '/book', '/plus', '/orders']);
+  app.use((req, res, next) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api') || !req.accepts('html')) return next();
+    // Same page on the website when it exists there, otherwise its home page.
+    const target = NABZ_PATHS.has(req.path) ? req.path : '/';
+    return res.redirect(302, `${WEB_REDIRECT_URL}${target}`);
+  });
+}
+
 // Prefer optimized frontend assets in production containers, but keep local/public fallback.
 const frontendStaticDir = resolveFrontendStaticDir();
 const publicStaticDir = path.resolve(__dirname, PUBLIC_RELATIVE_PATH);
@@ -254,7 +292,9 @@ app.get('/service-worker.js', (req, res, next) => {
     Expires: '0'
   });
 
-  res.sendFile(path.join(frontendStaticDir, 'service-worker.js'), (error) => {
+  // `root` keeps the dotfiles check to this file only, so a checkout inside a
+  // hidden folder (e.g. .claude/worktrees) still serves it.
+  res.sendFile('service-worker.js', { root: frontendStaticDir }, (error) => {
     if (error) {
       next(error);
     }
@@ -341,6 +381,10 @@ app.get('/api/health', (req, res) => {
     recommendation: 'Use /api/v1/health for versioned endpoint'
   });
 });
+
+// Unknown API routes answer in JSON like every other API error (apps parse
+// the body; Express's default is an HTML page that echoes the path back).
+app.use('/api', (req, res, next) => next(new NotFoundError('Endpoint')));
 
 // Error handling (must be last)
 app.use(errorHandler);
