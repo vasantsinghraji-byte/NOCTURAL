@@ -186,7 +186,11 @@ export default function RiderHome() {
                         <Btn small icon={CheckCircle2} label="Delivered" onPress={() => { setDeliver(d); setErr(''); }} />
                       </View>
                     ) : (
-                      <Btn small variant="ghost" label="Can’t Take This" onPress={() => release(d)} style={{ alignSelf: 'flex-start' }} />
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        {/* The customer can write before pickup too ("ring the bell", "gate 2"). */}
+                        <ChatButton kind="DELIVERY" refId={d.orderId} label="Chat or Call" compact />
+                        <Btn small variant="ghost" label="Can’t Take This" onPress={() => release(d)} />
+                      </View>
                     )}
                   </View>
                 ))}

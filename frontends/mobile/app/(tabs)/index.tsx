@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { etaLong, etaShort } from '@/lib/eta';
 import { isStaleVisit } from '@/lib/activeItems';
 import { Text } from '@/lib/T';
 import * as SecureStore from 'expo-secure-store';
@@ -191,9 +192,9 @@ function BookHome() {
           <Pressable onPress={chooseArea} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Delivery to ${area}. Change location`}>
             <View style={styles.etaLabelRow}>
               <Clock size={13} color={C.onHeaderMuted} />
-              <Text style={styles.etaLabel}>{first ? `HI ${first.toUpperCase()} · ` : ''}DELIVERY IN</Text>
+              <Text style={styles.etaLabel}>{first ? `HI ${first.toUpperCase()} · ` : ''}{etaLong(etaMinutes) ? 'DELIVERY IN' : 'DELIVERY'}</Text>
             </View>
-            <Text style={styles.eta} numberOfLines={1}>{etaMinutes ? `${etaMinutes} minutes` : '30 minutes'}<Text style={{ color: C.coral }}>.</Text></Text>
+            <Text style={styles.eta} numberOfLines={1}>{etaLong(etaMinutes) || 'Not in your area yet'}<Text style={{ color: C.coral }}>.</Text></Text>
             <View style={styles.whereRow}>
               <MapPinIcon size={15} color={C.onHeader} />
               <Text style={styles.whereText} numberOfLines={1}>{source === 'live' ? 'Here · ' : ''}{area}</Text>
@@ -276,7 +277,7 @@ function BookHome() {
 
         <Text style={[styles.sectionTitle, { marginTop: 22, marginBottom: 12 }]}>What do you need?</Text>
         <View style={styles.needRow}>
-          <NeedTile icon={Pill} label="Pharmacy" badge={etaMinutes ? `${etaMinutes} min` : '30 min'} onPress={() => router.push('/pharmacy')} />
+          <NeedTile icon={Pill} label="Pharmacy" badge={etaShort(etaMinutes)} onPress={() => router.push('/pharmacy')} />
           <NeedTile icon={FlaskConical} label="Lab tests" tone="green" onPress={() => router.push('/labs')} />
           <NeedTile icon={Syringe} label="Nurse at home" tone="coral" badge={nearby.count ? `${nearby.count} online` : undefined} onPress={() => setAllOpen(true)} />
           <NeedTile icon={Activity} label="Physio & care" tone="violet" onPress={() => router.push('/care')} />

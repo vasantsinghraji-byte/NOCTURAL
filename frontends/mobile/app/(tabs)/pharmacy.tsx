@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { etaShort } from '@/lib/eta';
 import { Text } from '@/lib/T';
 import {
   Baby, Bandage, ChevronRight, Clock, Droplets, Flame, HeartPulse, LayoutGrid, Leaf, Minus, Pill, PillBottle, Plus, Search,
@@ -17,7 +18,8 @@ import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { pickAndUploadPrescription, type UploadedPrescription } from '@/lib/prescription';
 import { LocalPrescription } from '@/lib/PrescriptionView';
-import { deliveryFeeExtras, type DeliveryQuote, type PayMethod, type PharmacyVendor, type StorefrontItem } from '@medrush/shared';
+import { deliveryFeeExtras, type DeliveryQuote, type PayMethod, type PharmacyVendor, type SavedAddress, type StorefrontItem } from '@medrush/shared';
+import { addressLine, deliverableAddresses, pickCartAddress } from '@/lib/cartAddress';
 import { CouponField, type AppliedCoupon } from '@/lib/CouponField';
 import { ART_TONES, C, F, R, artTone, depth } from '@/lib/theme';
 import { BrandHeader } from '@/lib/BrandHeader';
@@ -58,6 +60,9 @@ export default function Pharmacy() {
   const { session } = useAuth();
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [address, setAddress] = useState({ line1: '', pincode: '' });
+  // Saved addresses: one is filled in at checkout (lib/cartAddress.ts), the rest are a tap away.
+  const [saved, setSaved] = useState<SavedAddress[]>([]);
+  const [located, setLocated] = useState(false);
   const [rx, setRx] = useState<UploadedPrescription | null>(null);
   const [placing, setPlacing] = useState(false);
   const [paySheet, setPaySheet] = useState(false);
@@ -98,6 +103,7 @@ export default function Pharmacy() {
           }
         }
       } catch { /* use fallback */ }
+      setLocated(true);
 
       try {
         const res = await api.getNearbyVendors({ ...coords, radiusKm: 10 });
@@ -113,6 +119,24 @@ export default function Pharmacy() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (session?.kind !== 'patient') return;
+    api.me().then((r) => setSaved(r.patient?.savedAddresses || [])).catch(() => undefined);
+  }, [session?.kind]);
+
+  /** Fill the form from a saved address; its map point becomes the delivery point. */
+  const applySaved = (a: SavedAddress) => {
+    setAddress({ line1: addressLine(a), pincode: a.pincode || '' });
+    if (a.coordinates?.lat != null && a.coordinates?.lng != null) setCoords({ lat: Number(a.coordinates.lat), lng: Number(a.coordinates.lng) });
+  };
+  // Once we know where the phone is: fill in the saved address that matches (never over what they typed).
+  useEffect(() => {
+    if (!located || forOther || address.line1 || address.pincode) return;
+    const pick = pickCartAddress(saved, coords);
+    if (pick) applySaved(pick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [located, saved, forOther]);
 
   async function selectVendor(v: PharmacyVendor) {
     setActive(v);
@@ -389,6 +413,9 @@ export default function Pharmacy() {
   const fee = quote?.deliveryFee;
   const toFree = quote && quote.deliveryFee > 0 ? quote.breakdown.amountToFreeDelivery : 0;
   const freeAt = quote?.breakdown.freeDeliveryAbove || 0;
+  // The store's minimum (items only): said in the cart, not only after Choose payment.
+  const belowMin = quote && quote.minOrderValue > 0 && subtotal < quote.minOrderValue ? Math.round((quote.minOrderValue - subtotal) * 100) / 100 : 0;
+  const feeOverItems = !belowMin && typeof fee === 'number' && fee > 0 && fee > subtotal;
   const beforeCredit = Math.max(0, (quote ? quote.total : subtotal) - (coupon?.discount || 0));
   // Nabz credit pays first (the server applies it; this shows the same sum).
   const creditUse = Math.min(quote?.creditAvailable || 0, beforeCredit);
@@ -401,7 +428,7 @@ export default function Pharmacy() {
           <Text style={styles.title}>Pharmacy</Text>
           <View style={styles.promise}>
             <Clock size={14} color={C.ink} />
-            <Text style={styles.promiseText}>{etaMinutes ? `${etaMinutes} MIN` : '~30 MIN'}</Text>
+            <Text style={styles.promiseText}>{etaMinutes ? etaShort(etaMinutes).toUpperCase() : '~30 MIN'}</Text>
           </View>
         </View>
         <Text style={styles.headerSub} numberOfLines={1}>Medicines from licensed pharmacies near you</Text>
@@ -532,6 +559,13 @@ export default function Pharmacy() {
             ))}
           </View>
 
+          {belowMin > 0 && quote ? (
+            <View style={styles.minNote} accessibilityLiveRegion="polite">
+              <Text style={styles.minNoteText}>{active?.name || 'This pharmacy'} takes orders from {inr(quote.minOrderValue)} of items. Add {inr(belowMin)} more to order.</Text>
+            </View>
+          ) : null}
+          {feeOverItems ? <Text style={styles.billNote}>Delivery costs more than your items. Adding what you’ll need soon saves a second delivery.</Text> : null}
+
           {toFree > 0 && freeAt > 0 ? (
             <View style={styles.progressWrap}>
               <Text style={styles.nudgeText}>Add {inr(toFree)} more for free delivery</Text>
@@ -544,7 +578,7 @@ export default function Pharmacy() {
             <Text style={styles.groupTitle}>Bill details</Text>
             <BillRow label="Item total" value={inr(subtotal)} />
             <BillRow
-              label={quote && quote.breakdown.distanceKm !== null && quote.deliveryFee > 0 ? `Delivery fee · ${quote.breakdown.chargedKm} km` : 'Delivery fee'}
+              label={quote && quote.breakdown.distanceKm !== null && quote.deliveryFee > 0 ? `Delivery fee · ${quote.breakdown.chargedKm} km by road` : 'Delivery fee'}
               value={!isPatient ? 'At checkout' : fee === undefined ? '…' : fee === 0 ? 'FREE' : inr(fee)}
               good={fee === 0}
             />
@@ -579,6 +613,18 @@ export default function Pharmacy() {
                   value={recipient.phone} onChangeText={(v) => setRecipient((r) => ({ ...r, phone: v.replace(/\D/g, '') }))} />
               </>
             )}
+            {!forOther && deliverableAddresses(saved).length ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+                {deliverableAddresses(saved).map((a) => {
+                  const on = address.line1 === addressLine(a) && address.pincode === a.pincode;
+                  return (
+                    <Pressable key={a._id || addressLine(a)} onPress={() => applySaved(a)} style={[styles.addrChip, on && styles.addrChipOn]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Deliver to ${a.label || 'saved address'}: ${addressLine(a)}`}>
+                      <Text style={[styles.addrChipText, on && { color: C.brand }]} numberOfLines={1}>{a.label || addressLine(a)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
             <TextInput style={styles.input} placeholder={forOther ? 'Their address: house, street, area' : 'House, street, area'} placeholderTextColor={C.muted}
               value={address.line1} onChangeText={(line1) => setAddress((a) => ({ ...a, line1 }))} />
             <TextInput style={styles.input} placeholder="Pincode" placeholderTextColor={C.muted} keyboardType="number-pad" maxLength={6}
@@ -628,6 +674,11 @@ function BillRow({ label, value, strong, good }: { label: string; value: string;
 }
 
 const styles = StyleSheet.create({
+  minNote: { backgroundColor: C.amberSoft, borderRadius: 14, padding: 12 },
+  minNoteText: { fontFamily: F.bold, fontSize: 14, color: C.ink, lineHeight: 20 },
+  addrChip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, maxWidth: 220 },
+  addrChipOn: { borderColor: C.brand, backgroundColor: C.brandSoft },
+  addrChipText: { fontFamily: F.bold, fontSize: 13, color: C.ink },
   screen: { flex: 1, backgroundColor: C.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

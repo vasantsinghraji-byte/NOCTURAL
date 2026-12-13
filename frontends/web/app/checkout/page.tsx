@@ -176,7 +176,7 @@ export default function CheckoutPage() {
         <div className="row" style={{ padding: '3px 0' }}><span className="muted">Item total</span><span>{rupees(cart.subtotal)}</span></div>
         <div className="row" style={{ padding: '3px 0' }}>
           <span className="muted">
-            Delivery fee{quote && quote.deliveryFee > 0 && quote.breakdown.distanceKm !== null ? ` · ${quote.breakdown.chargedKm} km` : ''}
+            Delivery fee{quote && quote.deliveryFee > 0 && quote.breakdown.distanceKm !== null ? ` · ${quote.breakdown.chargedKm} km by road` : ''}
           </span>
           <span style={quote?.deliveryFee === 0 ? { color: 'var(--mint)', fontWeight: 700 } : undefined}>
             {!quote ? '…' : quote.deliveryFee === 0 ? 'FREE' : rupees(quote.deliveryFee)}
