@@ -21,6 +21,8 @@ const careSlotService = require('./careSlotService');
 const { round2 } = require('./pricingService');
 const { ValidationError, NotFoundError, ConflictError, AuthorizationError, PaymentError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const AdTopup = require('../models/adTopup');
+const gateway = require('../utils/razorpayGateway');
 
 const today = () => careSlotService.todayIst();
 const secret = () => crypto.createHash('sha256').update(`ads|${process.env.JWT_SECRET || 'dev-only'}`).digest();
@@ -401,11 +403,20 @@ async function createTopupOrder(user, amount) {
   if (!Number.isFinite(value) || value < 500 || value > 500000) throw new ValidationError('Top up ₹500–₹5,00,000');
   const cfg = razorpayConfig();
   if (!cfg) throw new PaymentError('Online payment isn’t available yet. Contact Nabz to top up.');
-  const Razorpay = require('razorpay');
-  const order = await new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret }).orders.create({
-    amount: Math.round(value * 100), currency: 'INR', receipt: `adtop_${String(user._id || user.id).slice(-8)}_${Date.now()}`.slice(0, 40), notes: { owner: String(user._id || user.id), kind: 'AD_TOPUP' }
+  const ownerId = user._id || user.id;
+  const order = await gateway.getClient().orders.create({
+    amount: Math.round(value * 100), currency: 'INR', receipt: `adtop_${String(ownerId).slice(-8)}_${Date.now()}`.slice(0, 40), notes: { owner: String(ownerId), kind: 'AD_TOPUP' }
   });
+  // Saved before the checkout opens, so a payment the app never reports is still found (reconcileTopups).
+  await AdTopup.create({ owner: ownerId, orderId: order.id, amount: round2(value) });
   return { orderId: order.id, amount: value, currency: 'INR', keyId: cfg.keyId };
+}
+
+/** Credit a paid top-up once (by payment id) and mark it paid. */
+async function creditTopup(topup, paymentId, now = new Date()) {
+  const wallet = await addFunds(topup.owner, topup.amount, `topup:${paymentId}`, { note: 'Top-up' });
+  await AdTopup.updateOne({ _id: topup._id, status: { $ne: 'PAID' } }, { $set: { status: 'PAID', paymentId, paidAt: now } });
+  return wallet;
 }
 
 async function verifyTopup(user, { orderId, paymentId, signature } = {}) {
@@ -414,10 +425,40 @@ async function verifyTopup(user, { orderId, paymentId, signature } = {}) {
   const expected = crypto.createHmac('sha256', cfg.keySecret).update(`${orderId}|${paymentId}`).digest('hex');
   const given = String(signature || '');
   if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) throw new PaymentError('Payment could not be verified');
-  const Razorpay = require('razorpay');
-  const order = await new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret }).orders.fetch(orderId);
-  if (!order || String(order.notes && order.notes.owner) !== String(user._id || user.id)) throw new PaymentError('This payment isn’t for your account');
-  return addFunds(user._id || user.id, order.amount / 100, `topup:${paymentId}`, { note: 'Top-up' });
+  const topup = await AdTopup.findOne({ orderId, owner: user._id || user.id }).lean();
+  if (!topup) throw new PaymentError('This payment isn’t for your account');
+  // Pays this order, for this amount, and is captured (an only-authorised payment would go back to the partner).
+  await gateway.confirmPayment(gateway.getClient(), { orderId, paymentId, expectedPaise: gateway.toPaise(topup.amount) });
+  return creditTopup(topup, paymentId);
+}
+
+/**
+ * Top-ups paid on Razorpay that the app never reported: credit them (once).
+ * Checked from 15 minutes after the checkout opened for 3 days; a checkout
+ * still unpaid after a day is closed. If Razorpay can't be asked, it waits.
+ */
+async function reconcileTopups({ now = new Date(), limit = 50 } = {}) {
+  if (!gateway.isEnabled()) return { credited: 0, expired: 0 };
+  const t = now.getTime();
+  const due = await AdTopup.find({ status: 'PENDING', createdAt: { $lte: new Date(t - 15 * 60000), $gte: new Date(t - 3 * 86400000) } }).limit(limit).lean();
+  let credited = 0;
+  let expired = 0;
+  for (const topup of due) {
+    try {
+      const paid = await gateway.findOrderPayment(gateway.getClient(), topup.orderId, gateway.toPaise(topup.amount));
+      if (paid) {
+        await creditTopup(topup, paid.id, now);
+        credited += 1;
+        logger.info('Ad top-up credited from Razorpay (app never reported the payment)', { topupId: String(topup._id) });
+      } else if (new Date(topup.createdAt).getTime() <= t - 86400000) {
+        await AdTopup.updateOne({ _id: topup._id, status: 'PENDING' }, { $set: { status: 'EXPIRED' } });
+        expired += 1;
+      }
+    } catch (err) {
+      logger.warn('Ad top-up not reconciled yet', { topupId: String(topup._id), error: err.message });
+    }
+  }
+  return { credited, expired };
 }
 
 /** Credit an ad wallet once per ref (top-ups, refunds of invalid clicks, admin adjustments). */
@@ -508,6 +549,7 @@ async function sweep(now = new Date()) {
 }
 
 module.exports = {
+  reconcileTopups,
   viewerKey,
   withSponsoredListings,
   spotlight,
