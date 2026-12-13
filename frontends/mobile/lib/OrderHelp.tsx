@@ -12,6 +12,7 @@ import { Badge, BottomSheet, Btn, Card, Meta, Stepper, Title, mk } from './marke
 import { success } from './motion';
 import { CATEGORY_LABEL, STATUS_LABEL, categoriesFor, isOpenTicket, needsItems, needsPhoto, needsText } from './ticketOptions';
 import { C, F } from './theme';
+import { fmtWhen } from './when';
 
 type Photo = { uri: string; key?: string; failed?: boolean };
 
@@ -46,7 +47,7 @@ export function OrderHelp({ order }: { order: PharmacyOrder }) {
           accessibilityLabel={`Request ${t.number}: ${CATEGORY_LABEL[t.category]}, ${STATUS_LABEL[t.status]}`}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.ticketTitle}>{CATEGORY_LABEL[t.category]}</Text>
-            <Meta>{t.number} · {isOpenTicket(t.status) ? `reply by ${fmtClock(t.dueAt)}` : STATUS_LABEL[t.status]}</Meta>
+            <Meta>{t.number} · {isOpenTicket(t.status) ? `reply by ${fmtWhen(t.dueAt)}` : STATUS_LABEL[t.status]}</Meta>
           </View>
           <Badge tone={isOpenTicket(t.status) ? 'amber' : 'green'} label={STATUS_LABEL[t.status]} />
           <ChevronRight size={18} color={C.muted} />

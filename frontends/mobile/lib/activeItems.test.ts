@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickActive } from './activeItems.ts';
+import { isStaleVisit, pickActive } from './activeItems.ts';
 
 const TODAY = '2026-11-10';
 const visit = (over: Record<string, unknown>) => ({
@@ -56,4 +56,15 @@ test('medicine orders: waiting, packing, on the way', () => {
   const [out] = pickActive([], [order({ status: 'OUT_FOR_DELIVERY' })], [], TODAY);
   assert.equal(out.title, 'Medicines on the way');
   assert.equal(out.subtitle, 'Order MR123 · 2 items');
+});
+
+test('a visit stuck "on the way" since an earlier day is not shown as live', () => {
+  const stuck = visit({ status: 'EN_ROUTE', scheduledDate: '2026-10-13' });
+  assert.equal(isStaleVisit(stuck, '2026-12-13'), true);
+  assert.deepEqual(pickActive([stuck], [], [], '2026-12-13'), []);
+  // Yesterday still counts (a visit that ran past midnight), and today of course.
+  assert.equal(isStaleVisit(visit({ status: 'IN_PROGRESS', scheduledDate: '2026-12-12' }), '2026-12-13'), false);
+  assert.equal(isStaleVisit(visit({ status: 'EN_ROUTE', scheduledDate: '2026-12-13' }), '2026-12-13'), false);
+  // Finished visits are never "stuck".
+  assert.equal(isStaleVisit(visit({ status: 'COMPLETED', scheduledDate: '2026-10-13' }), '2026-12-13'), false);
 });

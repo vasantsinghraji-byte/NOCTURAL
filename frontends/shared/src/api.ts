@@ -1886,9 +1886,9 @@ export interface DeskApproval {
   requestedBy: string; createdAt: string; mine: boolean; canApprove: boolean;
 }
 export interface LiveAlarm {
-  kind: 'STORE_NOT_ACCEPTING' | 'NO_RIDER' | 'RIDER_STOPPED' | 'LATE' | 'REFUND_STUCK' | 'TICKET_OVERDUE';
+  kind: 'STORE_NOT_ACCEPTING' | 'NO_RIDER' | 'RIDER_STOPPED' | 'LATE' | 'REFUND_STUCK' | 'TICKET_OVERDUE' | 'VISIT_STUCK';
   severity: 'RED' | 'AMBER';
-  orderId: string | null; orderNumber: string | null; ticketId?: string; ticketNumber?: string;
+  orderId: string | null; orderNumber: string | null; ticketId?: string; ticketNumber?: string; visitId?: string;
   minutes: number; since: string; detail: string;
 }
 export type CallbackTopic = 'BOOKING' | 'VISIT' | 'MEDICINES' | 'LAB' | 'PAYMENT' | 'OTHER';

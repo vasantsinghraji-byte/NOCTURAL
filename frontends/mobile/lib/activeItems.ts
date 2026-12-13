@@ -27,6 +27,20 @@ export interface ActiveItem {
 const VISIT_LIVE = ['ASSIGNED', 'CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'];
 const ORDER_LIVE = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'];
 
+/** The day before a YYYY-MM-DD. */
+const dayBefore = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+
+/**
+ * A visit still marked confirmed / on the way / in progress although it was
+ * due before yesterday: stuck (the partner never closed it). It is not shown
+ * as live; support sees it on the live board (VISIT_STUCK) and settles it.
+ * Yesterday still counts, for visits that ran past midnight.
+ */
+export function isStaleVisit(b: Pick<CareBooking, 'status' | 'scheduledDate'>, todayKey = istYmd(istNow())): boolean {
+  const day = String(b.scheduledDate || '').slice(0, 10);
+  return VISIT_LIVE.includes(b.status) && /^\d{4}-\d{2}-\d{2}$/.test(day) && day < dayBefore(todayKey);
+}
+
 const first = (name?: string) => (name || '').trim().split(/\s+/)[0] || 'Your professional';
 const providerName = (b: CareBooking) => (b.serviceProvider && typeof b.serviceProvider === 'object' ? b.serviceProvider.name : undefined);
 const serviceLabel = (t: string) => t.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
@@ -36,6 +50,7 @@ export function pickActive(visits: CareBooking[], orders: PharmacyOrder[], threa
   const threadFor = (id: string) => threads.find((t) => String(t.ref) === String(id));
   const out: Array<ActiveItem & { rank: number }> = [];
   for (const b of visits) {
+    if (isStaleVisit(b, todayKey)) continue;
     const day = String(b.scheduledDate || '').slice(0, 10);
     const asap = b.dispatch?.mode === 'ASAP';
     const onTheMove = b.status === 'EN_ROUTE' || b.status === 'IN_PROGRESS';

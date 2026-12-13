@@ -11,6 +11,7 @@ import { fmtClock, fmtStamp, inr, problem } from '@/lib/market';
 import { Badge, Btn, Card, Meta, Note, Screen, Title, TopBar } from '@/lib/marketUI';
 import { Skeleton, success } from '@/lib/motion';
 import { CATEGORY_LABEL, STATUS_LABEL, isOpenTicket } from '@/lib/ticketOptions';
+import { fmtWhen } from '@/lib/when';
 import { C, F } from '@/lib/theme';
 
 const RESOLUTION: Record<string, string> = {
@@ -65,7 +66,7 @@ export default function HelpTicket() {
         </View>
         <View style={{ alignSelf: 'flex-start' }}><Badge tone={open ? 'amber' : 'green'} label={STATUS_LABEL[t.status]} /></View>
         <Meta>About {t.context.label || 'your order'} · reported {fmtStamp(t.createdAt)}</Meta>
-        {open ? <Meta style={{ color: C.ink, fontFamily: F.bold }}>We’ll reply by {fmtClock(t.dueAt)}</Meta> : null}
+        {open ? <Meta style={{ color: C.ink, fontFamily: F.bold }}>We’ll reply by {fmtWhen(t.dueAt)}</Meta> : null}
         {t.items.length ? <Meta>{t.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</Meta> : null}
         {t.photos ? <Meta>{t.photos} photo{t.photos > 1 ? 's' : ''} attached</Meta> : null}
         <Pressable onPress={() => t.context.kind === 'PHARMACY_ORDER' && router.push({ pathname: '/order/[id]', params: { id: t.context.id } })} accessibilityRole="link">

@@ -16,7 +16,7 @@ const CATEGORY: Record<TicketCategory, string> = {
 };
 const STATUS: Record<string, string> = { OPEN: 'New', IN_PROGRESS: 'In progress', WAITING_CUSTOMER: 'Waiting for customer', RESOLVED: 'Resolved', CLOSED: 'Closed' };
 const ALARM: Record<LiveAlarm['kind'], string> = {
-  STORE_NOT_ACCEPTING: 'Store not accepting', NO_RIDER: 'No rider', RIDER_STOPPED: 'Rider stopped', LATE: 'Late order', REFUND_STUCK: 'Refund stuck', TICKET_OVERDUE: 'Request overdue'
+  STORE_NOT_ACCEPTING: 'Store not accepting', NO_RIDER: 'No rider', RIDER_STOPPED: 'Rider stopped', LATE: 'Late order', REFUND_STUCK: 'Refund stuck', TICKET_OVERDUE: 'Request overdue', VISIT_STUCK: 'Visit stuck'
 };
 const ACTION_LABEL: Record<DeskActionKind, string> = { CANCEL: 'Cancel order', CHANGE_RIDER: 'Change rider', MOVE_STORE: 'Move to another store', REFUND: 'Refund', WALLET_CREDIT: 'Nabz credit' };
 const RESOLUTIONS: Array<[DeskResolution, string]> = [['REFUND', 'Refunded'], ['WALLET_CREDIT', 'Nabz credit given'], ['REPLACEMENT', 'Replacement sent'], ['CANCELLED', 'Order cancelled'], ['INFO', 'Answered'], ['NO_ACTION', 'No change needed']];
@@ -273,7 +273,7 @@ function TicketView({ id, sensitive, onBack }: { id: string; sensitive: Sensitiv
 
 // ── Live board ─────────────────────────────────────────────────────────────
 
-const alarmKey = (a: LiveAlarm) => `${a.kind}:${a.orderId || ''}:${a.ticketId || ''}`;
+const alarmKey = (a: LiveAlarm) => `${a.kind}:${a.orderId || ''}:${a.ticketId || ''}:${a.visitId || ''}`;
 
 function LiveBoard({ onCount, onOpenTicket }: { onCount: (n: number) => void; onOpenTicket: (id: string) => void }) {
   const [alarms, setAlarms] = useState<LiveAlarm[] | null>(null);

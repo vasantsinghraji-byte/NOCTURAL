@@ -8,12 +8,17 @@
  *   LATE                 past the time promised at checkout, not delivered
  *   REFUND_STUCK         refund still not done REFUND_STUCK_MIN after it started
  *   TICKET_OVERDUE       help request past its reply deadline
+ *   VISIT_STUCK          home visit still confirmed / on the way / in progress
+ *                        a day and a half after its date (never closed)
  *
  * Read-only: it computes the list on each call (a handful of indexed queries).
  */
 const PharmacyOrder = require('../models/pharmacyOrder');
 const SupportTicket = require('../models/supportTicket');
 const User = require('../models/user');
+const NurseBooking = require('../models/nurseBooking');
+const VISIT_OPEN = ['ASSIGNED', 'CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'];
+const VISIT_STUCK_HOURS = 36;
 
 const LIMITS = Object.freeze({ STORE_ACCEPT_MIN: 5, NO_RIDER_MIN: 10, RIDER_STALE_MIN: 5, REFUND_STUCK_MIN: 30 });
 const RIDER_ON_JOB = ['ACCEPTED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'ARRIVED_AT_CUSTOMER'];
@@ -37,7 +42,7 @@ async function alarms(now = new Date()) {
   const t = now.getTime();
   const out = [];
 
-  const [placed, unassigned, withRider, late, refundFull, refundPartial, overdue] = await Promise.all([
+  const [placed, unassigned, withRider, late, refundFull, refundPartial, overdue, stuckVisits] = await Promise.all([
     PharmacyOrder.find({ status: 'PLACED', 'milestones.placedAt': { $lte: new Date(t - LIMITS.STORE_ACCEPT_MIN * MIN) } })
       .select('orderNumber milestones.placedAt paymentMode paymentStatus').limit(100).lean(),
     PharmacyOrder.find({
@@ -52,7 +57,9 @@ async function alarms(now = new Date()) {
       .select('orderNumber updatedAt razorpay.refundError razorpay.refundAttempts').limit(100).lean(),
     PharmacyOrder.find({ refunds: { $elemMatch: { status: { $in: ['PENDING', 'FAILED'] }, createdAt: { $lte: new Date(t - LIMITS.REFUND_STUCK_MIN * MIN) } } } })
       .select('orderNumber refunds').limit(100).lean(),
-    SupportTicket.find({ open: true, dueAt: { $lt: now } }).select('number category dueAt context').sort({ dueAt: 1 }).limit(100).lean()
+    SupportTicket.find({ open: true, dueAt: { $lt: now } }).select('number category dueAt context').sort({ dueAt: 1 }).limit(100).lean(),
+    NurseBooking.find({ status: { $in: VISIT_OPEN }, scheduledDate: { $lt: new Date(t - VISIT_STUCK_HOURS * 3600000) } })
+      .select('serviceType status scheduledDate scheduledTime').sort({ scheduledDate: 1 }).limit(100).lean()
   ]);
 
   for (const o of placed) {
@@ -103,6 +110,20 @@ async function alarms(now = new Date()) {
       minutes: minutesSince(tk.dueAt, t),
       since: tk.dueAt,
       detail: `Help request ${tk.number} past its reply deadline`
+    });
+  }
+
+  for (const v of stuckVisits) {
+    const m = minutesSince(v.scheduledDate, t);
+    out.push({
+      kind: 'VISIT_STUCK',
+      severity: m >= 3 * 24 * 60 ? 'RED' : 'AMBER',
+      orderId: null,
+      orderNumber: null,
+      visitId: String(v._id),
+      minutes: m,
+      since: v.scheduledDate,
+      detail: `${String(v.serviceType || 'Visit').replace(/_/g, ' ').toLowerCase()} on ${new Date(v.scheduledDate).toISOString().slice(0, 10)} still ${v.status.toLowerCase().replace('_', ' ')}: close it as done, no-show or cancelled`
     });
   }
 

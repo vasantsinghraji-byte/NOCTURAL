@@ -27,6 +27,7 @@ const PharmacyOrder = require('../../models/pharmacyOrder');
 const SupportTicket = require('../../models/supportTicket');
 const SupportAction = require('../../models/supportAction');
 const SecurityAuditEvent = require('../../models/securityAuditEvent');
+const NurseBooking = require('../../models/nurseBooking');
 const gateway = require('../../utils/razorpayGateway');
 
 const RUN = `${Date.now()}${process.pid}`.slice(-12);
@@ -92,6 +93,7 @@ describe('Support Desk (real MongoDB)', () => {
       SecurityAuditEvent.deleteMany({ actorId: { $in: admins } }),
       mongoose.connection.collection('walletentries').deleteMany({ patient: customer._id }),
       mongoose.connection.collection('walletaccounts').deleteMany({ patient: customer._id }),
+      NurseBooking.collection.deleteMany({ patient: customer._id }),
       Patient.deleteOne({ _id: customer._id }),
       User.deleteMany({ _id: { $in: admins } })
     ]);
@@ -229,6 +231,24 @@ describe('Support Desk (real MongoDB)', () => {
     expect(alarms.find((a) => a.kind === 'TICKET_OVERDUE' && a.ticketId === String(t._id))).toMatchObject({ severity: 'RED' });
     // Most urgent first.
     expect(alarms[0].severity).toBe('RED');
+  });
+
+  it('live board flags a home visit left open days after its date, not yesterday’s', async () => {
+    if (!db) return;
+    const now = new Date();
+    const visit = (daysAgo, status) => NurseBooking.collection.insertOne({
+      patient: customer._id, serviceType: 'WOUND_DRESSING', status, scheduledTime: '18:00',
+      scheduledDate: new Date(now.getTime() - daysAgo * 24 * 60 * MIN), createdAt: now, updatedAt: now
+    });
+    const old = (await visit(60, 'EN_ROUTE')).insertedId;
+    const recent = (await visit(1, 'IN_PROGRESS')).insertedId;
+    const done = (await visit(60, 'COMPLETED')).insertedId;
+    const { alarms } = await board.alarms(now);
+    const stuck = (id) => alarms.find((a) => a.kind === 'VISIT_STUCK' && a.visitId === String(id));
+    expect(stuck(old)).toMatchObject({ severity: 'RED' });
+    expect(stuck(old).detail).toMatch(/still en route/);
+    expect(stuck(recent)).toBeUndefined();
+    expect(stuck(done)).toBeUndefined();
   });
 
   it('reveals a number only on an audited request', async () => {

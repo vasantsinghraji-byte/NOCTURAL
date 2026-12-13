@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { isStaleVisit } from '@/lib/activeItems';
 import { Text } from '@/lib/T';
 import * as SecureStore from 'expo-secure-store';
 import { useTabBarSpace } from '@/lib/PillTabBar';
@@ -136,7 +137,7 @@ function BookHome() {
   // Two rows of four: seven services + "See all" when there are more.
   const hasMore = nursing.length > GRID_MAX;
   const gridItems = hasMore ? nursing.slice(0, GRID_MAX - 1) : nursing;
-  const upcoming = visits.find((v) => ACTIVE.includes(v.status));
+  const upcoming = visits.find((v) => ACTIVE.includes(v.status) && !isStaleVisit(v));
   // Medicines bought before (no prescription items: those need a fresh upload).
   const buyAgain = useMemo(() => {
     const seen = new Set<string>();
