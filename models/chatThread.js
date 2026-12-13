@@ -8,7 +8,7 @@
 const mongoose = require('mongoose');
 
 const ChatThreadSchema = new mongoose.Schema({
-  kind: { type: String, enum: ['CARE', 'PHARMACY', 'LAB'], required: true },
+  kind: { type: String, enum: ['CARE', 'PHARMACY', 'LAB', 'DELIVERY'], required: true },
   ref: { type: mongoose.Schema.Types.ObjectId, required: true }, // the booking / order id
   patient: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true },
   provider: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

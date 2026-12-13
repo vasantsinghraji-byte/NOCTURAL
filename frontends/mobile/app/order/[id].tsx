@@ -183,7 +183,12 @@ function OrderDetail() {
               )}
             </View>
           </View>
-          {order.riderContact?.phone ? <Btn small icon={Phone} label={`Call ${order.riderContact.name.split(' ')[0]}`} onPress={() => Linking.openURL(`tel:${order.riderContact!.phone}`)} /> : null}
+          {order.riderContact ? (
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              <ChatButton kind="DELIVERY" refId={order._id} label={`Chat or call ${order.riderContact.name.split(' ')[0]}`} compact />
+              {order.riderContact.phone ? <Btn small variant="ghost" icon={Phone} label="Phone call" onPress={() => Linking.openURL(`tel:${order.riderContact!.phone}`)} /> : null}
+            </View>
+          ) : null}
         </Card>
       ) : null}
 

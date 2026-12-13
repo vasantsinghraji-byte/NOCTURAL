@@ -13,6 +13,7 @@ import { BottomSheet, Btn, Empty, Meta, Note, Title } from '@/lib/marketUI';
 import { success, warn } from '@/lib/motion';
 import { useTabBarSpace } from '@/lib/PillTabBar';
 import BusyAreas from '@/lib/BusyAreas';
+import { ChatButton } from '@/lib/ChatButton';
 import { C, F, clay, depth, ui } from '@/lib/theme';
 import { BrandGradient } from '@/lib/BrandHeader';
 
@@ -179,7 +180,8 @@ export default function RiderHome() {
                     {['PICKED_UP', 'ARRIVED_AT_CUSTOMER'].includes(d.deliveryStatus) ? (
                       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                         <Btn small variant="ghost" icon={Navigation} label="Navigate" onPress={() => openMaps(d.lat, d.lng, d.contactName || 'Drop')} />
-                        {d.contactPhone ? <Btn small variant="ghost" icon={Phone} label="Call" onPress={() => Linking.openURL(`tel:${d.contactPhone}`)} /> : null}
+                        <ChatButton kind="DELIVERY" refId={d.orderId} label="Chat or Call" compact />
+                        {d.contactPhone ? <Btn small variant="ghost" icon={Phone} label="Phone" onPress={() => Linking.openURL(`tel:${d.contactPhone}`)} /> : null}
                         {d.deliveryStatus === 'PICKED_UP' ? <Btn small variant="soft" label="I’m Here" loading={busy === d.orderId} onPress={() => act(d.orderId, () => api.riderStep(d.orderId, 'arrived'))} /> : null}
                         <Btn small icon={CheckCircle2} label="Delivered" onPress={() => { setDeliver(d); setErr(''); }} />
                       </View>

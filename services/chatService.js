@@ -7,6 +7,9 @@
  *   PHARMACY  medicine order: once the store accepts, until 24 hours after delivery.
  *   LAB       lab order: the sample collector (or the lab, for walk-ins) while
  *             the order is open, until 24 hours after the report is ready.
+ *   DELIVERY  medicine order: the customer and the rider bringing it, once a
+ *             rider is assigned, until 2 hours after delivery. If the rider
+ *             changes, the conversation moves to the new rider.
  * Nobody else can read or join. Phone numbers are never shared: calls are in-app.
  *
  * Messages are saved first, then pushed live through realtimeService; the apps
@@ -31,7 +34,9 @@ const AFTER_HOURS = 24 * 3600 * 1000;
 const RING_SECONDS = 45;
 const MAX_CALL_MS = 2 * 3600 * 1000;
 const MAX_PER_MINUTE = 30;
-const KINDS = ['CARE', 'PHARMACY', 'LAB'];
+const KINDS = ['CARE', 'PHARMACY', 'LAB', 'DELIVERY'];
+const RIDER_ON_JOB = ['ASSIGNED', 'ACCEPTED', 'ARRIVED_AT_STORE', 'PICKED_UP', 'ARRIVED_AT_CUSTOMER'];
+const RIDER_AFTER = 2 * 3600 * 1000;
 const CARE_ACTIVE = ['ASSIGNED', 'CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'];
 const PHARMACY_ACTIVE = ['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'];
 const LAB_ACTIVE = ['SCHEDULED', 'COLLECTED', 'AT_LAB', 'PROCESSING'];
@@ -64,6 +69,15 @@ async function resolve(kind, ref, now = Date.now()) {
     return {
       patient: o.patient, provider: v.owner, title: `Medicines · ${o.orderNumber || v.name}`,
       open: PHARMACY_ACTIVE.includes(o.status) || (o.status === 'DELIVERED' && recent(o.deliveredAt, now))
+    };
+  }
+  if (kind === 'DELIVERY') {
+    const o = await PharmacyOrder.findById(id).select('patient rider deliveryStatus status deliveredAt orderNumber').lean();
+    if (!o || !o.rider) return null;
+    const justDelivered = o.status === 'DELIVERED' && !!o.deliveredAt && now - new Date(o.deliveredAt).getTime() < RIDER_AFTER;
+    return {
+      patient: o.patient, provider: o.rider, title: `Delivery · ${o.orderNumber || 'medicines'}`,
+      open: (RIDER_ON_JOB.includes(o.deliveryStatus) && !['CANCELLED', 'REJECTED'].includes(o.status)) || justDelivered
     };
   }
   const l = await LabOrder.findById(id).select('patient phlebotomist store status updatedAt scheduledDate').lean();

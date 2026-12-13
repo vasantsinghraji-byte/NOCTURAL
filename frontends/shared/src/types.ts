@@ -246,7 +246,7 @@ export interface StoreEarnings {
 }
 
 // ── Chat and voice calls between a customer and their provider ──
-export type ChatKind = 'CARE' | 'PHARMACY' | 'LAB';
+export type ChatKind = 'CARE' | 'PHARMACY' | 'LAB' | 'DELIVERY';
 export type CallStatus = 'RINGING' | 'ACTIVE' | 'ENDED' | 'MISSED' | 'DECLINED' | 'CANCELLED';
 
 export interface ChatThreadView {
