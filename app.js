@@ -207,7 +207,11 @@ app.use((req, res, next) => {
 
 // Body parser with size limits
 // Body size limit for JSON and forms (config/requestLimits.js, JSON_BODY_LIMIT).
-app.use(express.json({ limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
+// The Razorpay webhook's signature covers the raw body: keep it for that path only.
+app.use(express.json({
+  limit: bytesToExpressLimit(JSON_BODY_LIMIT),
+  verify: (req, res, buf) => { if (req.originalUrl && req.originalUrl.startsWith('/api/v1/webhooks/razorpay')) req.rawBody = Buffer.from(buf); }
+}));
 app.use(express.urlencoded({ extended: true, limit: bytesToExpressLimit(JSON_BODY_LIMIT) }));
 
 // Enhanced NoSQL injection sanitization

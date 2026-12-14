@@ -550,6 +550,7 @@ async function sweep(now = new Date()) {
 
 module.exports = {
   reconcileTopups,
+  creditTopup,
   viewerKey,
   withSponsoredListings,
   spotlight,

@@ -99,6 +99,8 @@ router.use('/shift-series', shiftSeriesRoutes);
 router.use('/hospital-settings', hospitalSettingsRoutes);
 router.use('/uploads', uploadsRoutes);
 router.use('/notifications', notificationsRoutes);
+// Razorpay → server (no login; signature-checked). Before /payments, which needs a login.
+router.use('/webhooks/razorpay', require('../razorpayWebhook'));
 router.use('/payments', paymentsRoutes);
 
 // Security monitoring dashboard (Admin only)

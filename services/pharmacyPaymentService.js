@@ -777,6 +777,7 @@ module.exports = {
   processPartialRefund,
   retryPartialRefunds,
   expireUnpaidOrders,
+  reconcileGatewayOrder,
   startExpiryWorker,
   stopExpiryWorker
 };

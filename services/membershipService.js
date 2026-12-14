@@ -336,6 +336,7 @@ async function adminSavePlan(adminId, code, input = {}) {
 }
 
 module.exports = {
+  activatePaid,
   reconcilePending,
   listPlans,
   getPlan,
