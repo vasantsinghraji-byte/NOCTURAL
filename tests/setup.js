@@ -39,6 +39,9 @@ process.env.RATE_LIMIT_ENABLED = process.env.RATE_LIMIT_ENABLED || 'false';
 // Disable external services
 process.env.AWS_S3_ENABLED = process.env.AWS_S3_ENABLED || 'false';
 process.env.RAZORPAY_ENABLED = process.env.RAZORPAY_ENABLED || 'false';
+// Delivery fees in tests must not depend on the hour the suite runs: no late-night
+// charge by default (tests/unit/pharmacy/pricing-service.test.js turns it on to test it).
+process.env.REVENUE_NIGHT_SURCHARGE = process.env.REVENUE_NIGHT_SURCHARGE || '0';
 
 // Set longer timeout for integration tests
 jest.setTimeout(30000);

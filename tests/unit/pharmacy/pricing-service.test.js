@@ -3,6 +3,8 @@
  * Locks: surge / night / member / free-above delivery rules and the
  * commission → payout splits that feed the settlement ledger.
  */
+// tests/setup.js switches the night charge off for every other suite; this one tests it.
+process.env.REVENUE_NIGHT_SURCHARGE = '20';
 
 const { resetRevenuePolicy } = require('../../../config/revenue');
 const pricing = require('../../../services/pricingService');
