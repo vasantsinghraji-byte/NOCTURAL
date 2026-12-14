@@ -9,6 +9,7 @@ import { payForOrder, PaymentDismissedError } from '@/lib/razorpay';
 import type { PharmacyOrder } from '@medrush/shared';
 import SubstituteCard from '../../_components/SubstituteCard';
 import ChatButton from '../../_components/chat/ChatButton';
+import OrderHelp from '../../_components/OrderHelp';
 
 const STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 const CANCELLABLE = ['PLACED', 'ACCEPTED'];
@@ -194,6 +195,8 @@ export default function OrderDetailPage() {
           </ul>
         </div>
       )}
+
+      <OrderHelp order={order} />
 
       <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
         <Link href="/orders" className="btn secondary">Back to orders</Link>
