@@ -107,7 +107,7 @@ const s = StyleSheet.create({
   dock: {
     position: 'absolute', left: 12, right: 12, flexDirection: 'row', padding: PAD,
     backgroundColor: DOCK, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.10)',
-    boxShadow: IS_DARK ? '0 12px 28px rgba(0,0,0,0.6)' : `0 14px 30px -10px rgba(${C.tint},0.55), 0 2px 8px rgba(0,0,0,0.12)`
+    boxShadow: IS_DARK ? '0 12px 28px rgba(0,0,0,0.6)' : '0 6px 18px -6px rgba(0,0,0,0.28)'
   },
   bubble: { position: 'absolute', top: PAD, bottom: PAD, left: PAD, overflow: 'visible' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },

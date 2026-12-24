@@ -160,9 +160,9 @@ function StockRow({ item, onPress }: { item: StoreStockItem; onPress: () => void
           </View>
         ) : null}
       </View>
-      <View style={s.qtyBox}>
-        <Text style={[s.qty, out && { color: C.brand }]}>{item.stockQty}</Text>
-        <Text style={s.qtyLabel}>in stock</Text>
+      <View style={[s.qtyBox, out ? { backgroundColor: C.roseSoft } : item.low ? { backgroundColor: C.amberSoft } : null]}>
+        <Text style={[s.qty, out ? { color: C.roseInk } : item.low ? { color: C.amber } : null]}>{item.stockQty}</Text>
+        <Text style={[s.qtyLabel, out ? { color: C.roseInk } : null]}>{out ? 'sold out' : 'in stock'}</Text>
       </View>
     </Pressable>
   );

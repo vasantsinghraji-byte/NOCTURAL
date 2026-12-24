@@ -10,17 +10,22 @@ import { BadgeCheck, Briefcase, CalendarHeart, HeartHandshake, Pill, ChevronRigh
 import { useT } from '@/lib/i18n';
 import { CallMeBack } from '@/lib/CallMeBack';
 import { openTextSizeSettings, useEasyMode } from '@/lib/easyMode';
-import { C, F, shadow, ui } from '@/lib/theme';
+import { C, F, R, ui } from '@/lib/theme';
 import { BrandHeader } from '@/lib/BrandHeader';
 import { NabzMark } from '@/lib/Brand';
 import { Gloss } from '@/lib/Skeuo';
 import { appAlert, appPrompt } from '@/lib/dialog';
 import { PhotoAvatar } from '@/lib/profilePhoto';
 
-function Row({ icon: Icon, title, desc, href, onPress, right }: { icon: LucideIcon; title: string; desc: string; href?: Href; onPress?: () => void; right?: ReactNode }) {
+/** Rows grouped in one card with hairline dividers (one list, not a stack of floating cards). */
+function Group({ children }: { children: ReactNode }) {
+  return <View style={styles.group}>{children}</View>;
+}
+
+function Row({ icon: Icon, title, desc, href, onPress, right, danger }: { icon: LucideIcon; title: string; desc: string; href?: Href; onPress?: () => void; right?: ReactNode; danger?: boolean }) {
   return (
-    <Pressable style={styles.row} onPress={onPress || (() => href && router.push(href))}>
-      <View style={styles.rowIcon}><Icon size={20} color={C.brand} /></View>
+    <Pressable style={({ pressed }) => [styles.row, pressed && { backgroundColor: C.cardAlt }]} onPress={onPress || (() => href && router.push(href))} accessibilityRole="button">
+      <View style={[styles.rowIcon, danger && { backgroundColor: C.roseSoft }]}><Icon size={20} color={danger ? C.rose : C.brand} /></View>
       <View style={{ flex: 1 }}>
         <Text style={ui.h3}>{title}</Text>
         <Text style={ui.muted}>{desc}</Text>
@@ -159,15 +164,18 @@ export default function Account() {
       {session?.kind === 'patient' && (
         <>
           <Text style={ui.section}>Your care</Text>
+          <Group>
           <Row icon={CalendarHeart} title="Care plans and credit" desc="Physio and home care plans, suggestions, Nabz credit" href="/care/plans" />
           <Row icon={FlaskConical} title="Lab tests" desc="Bookings, collection codes and reports" href="/labs/orders" />
           <Row icon={MapPin} title="Saved addresses" desc="Home, work, family: one tap at booking" href="/addresses" />
           <Row icon={Pill} title="Medicine refills" desc="Reminders before regular medicines run out; reorder in one tap" href="/refills" />
           <Row icon={HeartHandshake} title="Care Circle" desc="Help a parent with their care, or let family help you" href="/family" />
+          </Group>
         </>
       )}
 
       <Text style={ui.section}>Easy to use</Text>
+      <Group>
       <View style={[styles.row, { alignItems: 'center' }]}>
         <View style={{ flex: 1 }}>
           <Text style={ui.h3}>Easy mode</Text>
@@ -176,16 +184,23 @@ export default function Account() {
         <Switch value={easy} onValueChange={toggleEasy} trackColor={{ true: C.brand, false: C.faint }} thumbColor="#ffffff" accessibilityLabel="Easy mode" />
       </View>
       <Row icon={Type} title="Make text bigger" desc="Opens your phone’s display settings. Nabz follows the size you choose." onPress={openTextSizeSettings} />
+      </Group>
       {session?.kind === 'patient' && <CallMeBack topic="OTHER" />}
 
       <Text style={ui.section}>Settings</Text>
+      <Group>
       <Row icon={Languages} title={t('account.language')} desc={t('account.languageDesc')} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')}
         right={<Text style={styles.lang}>{lang === 'en' ? 'English' : 'हिन्दी'}</Text>} />
       <Row icon={ShieldCheck} title="Permissions" desc="Location, notifications, camera" href="/permissions" />
       <Row icon={Briefcase} title="Work with Nabz" desc="Nurses, physios, pharmacies, labs: apply to join" href="/partner-apply" />
-      {session && <Row icon={LogOut} title="Log out" desc={`Signed in as ${session.email}`} onPress={async () => { await logout(); setExplored(false); router.replace('/welcome'); }} />}
       {session?.kind === 'patient' && <Row icon={Gift} title="Have a referral code?" desc="From a Nabz nurse, physio or pharmacy" onPress={enterReferral} />}
-      {session?.kind === 'patient' && <Row icon={Trash2} title="Delete account" desc="Erase your personal data from Nabz" onPress={deleteAccount} />}
+      </Group>
+      {session ? (
+        <Group>
+          <Row icon={LogOut} title="Log out" desc={`Signed in as ${session.email}`} onPress={async () => { await logout(); setExplored(false); router.replace('/welcome'); }} />
+          {session.kind === 'patient' && <Row icon={Trash2} title="Delete account" desc="Erase your personal data from Nabz" danger onPress={deleteAccount} />}
+        </Group>
+      ) : null}
 
       <Text style={[ui.muted, { textAlign: 'center', marginTop: 20 }]}>Nabz · care at your doorstep</Text>
     </ScrollView>
@@ -201,14 +216,16 @@ const styles = StyleSheet.create({
   name: { color: C.onHeader, fontSize: 26, fontFamily: F.displayHeavy, letterSpacing: -0.5 },
   email: { color: C.onHeaderMuted, marginTop: 2, fontFamily: F.medium },
   initial: { color: C.onNight, fontSize: 30, fontFamily: F.display },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.border },
+  // The group's colour shows through the 1 px gaps as dividers between rows.
+  group: { borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.border, gap: StyleSheet.hairlineWidth, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, paddingHorizontal: 14, paddingVertical: 13 },
   plus: { backgroundColor: C.wine2, borderRadius: 18, padding: 18, gap: 8, boxShadow: '0 16px 30px -14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08)' },
   plusTitle: { color: '#ffffff', fontSize: 24, fontFamily: F.displayHeavy },
   plusText: { color: 'rgba(255,255,255,0.8)', fontSize: 13, lineHeight: 19, fontFamily: F.medium },
   plusSub: { color: C.plus, fontFamily: F.bold },
   plusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.mintSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   plusBadgeText: { color: C.mint, fontSize: 10, fontFamily: F.heavy },
-  plusBtn: { backgroundColor: C.plus, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 4, boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.15), 0 10px 18px -8px rgba(242,193,78,0.5)' },
+  plusBtn: { backgroundColor: C.plus, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 4, },
   plusBtnText: { color: C.ink, fontFamily: F.heavy },
   rowIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.cardAlt, alignItems: 'center', justifyContent: 'center' },
   lang: { fontFamily: F.bold, color: C.brand }

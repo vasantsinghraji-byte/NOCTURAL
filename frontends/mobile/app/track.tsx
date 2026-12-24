@@ -21,7 +21,7 @@ import { NabzMark } from '@/lib/Brand';
 import { PressScale, Radar, Rise, success, warn } from '@/lib/motion';
 import { WEB_BASE_URL } from '@/lib/variant';
 import { TextArea } from '@/lib/fields';
-import { C, F, IS_DARK, shadow, ui } from '@/lib/theme';
+import { C, F, IS_DARK, depth, ui } from '@/lib/theme';
 import { appAlert } from '@/lib/dialog';
 import { chooseReschedule, confirmCancelVisit } from '@/lib/visitActions';
 
@@ -341,11 +341,11 @@ const styles = StyleSheet.create({
   lightBtn: { backgroundColor: C.onNight, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
   lightBtnText: { color: '#14171c', fontFamily: F.heavy, fontSize: 15 },
   cancelText: { color: C.onNightMuted, fontFamily: F.bold },
-  back: { position: 'absolute', left: 16, zIndex: 3, width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...shadow },
-  sos: { position: 'absolute', right: 16, zIndex: 3, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e5484d', paddingHorizontal: 14, height: 44, borderRadius: 16, ...shadow },
+  back: { position: 'absolute', left: 16, zIndex: 3, width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...depth.raised },
+  sos: { position: 'absolute', right: 16, zIndex: 3, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#e5484d', paddingHorizontal: 14, height: 44, borderRadius: 16, ...depth.raised },
   sosText: { color: '#ffffff', fontFamily: F.heavy, letterSpacing: 1 },
   sheetScroll: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '64%' },
-  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingTop: 10, gap: 14, ...shadow, elevation: 20 },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, paddingTop: 10, gap: 14, ...depth.raised },
   grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.border },
   headline: { fontFamily: F.display, fontSize: 32, color: C.ink, marginTop: 2 },
   staffCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.border },

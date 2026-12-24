@@ -24,7 +24,6 @@ export default function PartnerWelcome() {
   return (
     <View style={styles.screen}>
       <StatusBar style={IS_DARK ? 'light' : 'dark'} />{/* pale background */}
-      <View style={[styles.orb, { top: -130, left: -80 }]} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>
         <Wordmark size={24} suffix="Partner" />
 
@@ -84,7 +83,6 @@ export default function PartnerWelcome() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.night, overflow: 'hidden' },
-  orb: { position: 'absolute', width: 380, height: 380, borderRadius: 999, backgroundColor: C.nightAlt },
   title: { color: C.onNight, fontFamily: F.display, fontSize: 46, lineHeight: 50, marginTop: 34 },
   photoCard: { marginTop: 22, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: C.nightAlt, boxShadow: '0 8px 24px -12px rgba(16,24,40,0.25)' },
   photo: { width: '100%', height: 210 },

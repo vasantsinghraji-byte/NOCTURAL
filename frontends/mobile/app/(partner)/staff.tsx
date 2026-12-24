@@ -20,8 +20,9 @@ import { LIVE_VISITS_KEY, PARTNER_DEMO_KEY, isBackgroundOnline, startBackgroundO
 import { startRinging, stopRinging } from '@/lib/ringer';
 import { DEMO_AREA_ENABLED } from '@/lib/variant';
 import { TextArea } from '@/lib/fields';
-import { C, F, depth, shadow, ui } from '@/lib/theme';
+import { C, F, depth, ui } from '@/lib/theme';
 import { BrandGradient } from '@/lib/BrandHeader';
+import { StatusChip } from '@/lib/StatusChip';
 import { appAlert } from '@/lib/dialog';
 import { ProposalSheet } from '@/lib/ProposalSheet';
 import { ShopOverview } from '@/lib/ShopOverview';
@@ -383,7 +384,7 @@ export default function StaffHome() {
               <Rise key={v._id} style={[ui.card, { gap: 6 }]}>
                 <View style={styles.row}>
                   <Text style={ui.h3}>{v.serviceType.replace(/_/g, ' ')}</Text>
-                  <View style={ui.pill}><Text style={ui.pillText}>{v.status.replace(/_/g, ' ')}</Text></View>
+                  <StatusChip status={v.status} />
                 </View>
                 <Text style={ui.muted}>{v.dispatch?.mode === 'ASAP' ? 'Now' : `${String(v.scheduledDate).slice(0, 10)} · ${v.scheduledTime}`}</Text>
                 <View style={styles.inline}><MapPin size={14} color={C.muted} /><Text style={ui.muted}>{v.serviceLocation?.address?.street}, {v.serviceLocation?.address?.pincode}</Text></View>
@@ -659,7 +660,7 @@ const styles = StyleSheet.create({
   rxPending: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: 12, backgroundColor: C.brandSoft },
   rxOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', padding: 20, gap: 16, justifyContent: 'center' },
   rxImage: { width: '100%', flex: 1, borderRadius: 12 },
-  offer: { backgroundColor: C.night, borderRadius: 16, padding: 18, gap: 8, borderWidth: 1, borderColor: C.brand, ...shadow },
+  offer: { backgroundColor: C.night, borderRadius: 16, padding: 18, gap: 8, borderWidth: 1, borderColor: C.brand, ...depth.raised },
   offerKicker: { color: C.gold, fontFamily: F.heavy, fontSize: 11, letterSpacing: 1 },
   offerSecs: { color: C.onNight, fontFamily: F.heavy, fontSize: 14 },
   offerTrack: { height: 4, borderRadius: 2, backgroundColor: C.nightAlt, overflow: 'hidden' },

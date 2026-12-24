@@ -11,6 +11,7 @@ import { notifyLocal, registerForServerPush, requestNotificationPermission } fro
 import { appAlert, appPrompt } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
 import { useTabBarSpace } from '@/lib/PillTabBar';
+import { StatusChip } from '@/lib/StatusChip';
 import { ChatButton } from '@/lib/ChatButton';
 import { MessagesIcon } from '@/lib/MessagesIcon';
 import { errorText } from '@/lib/errorText';
@@ -282,7 +283,7 @@ export default function VendorOrders() {
                   accessibilityLabel={`Order ${o.orderNumber}, ${o.status.replace(/_/g, ' ').toLowerCase()}${o.requiresPrescription ? ', prescription required' : ''}. ${open ? 'Hide' : 'Show'} details`}>
                   <View style={styles.row}>
                     <Text style={styles.orderNo}>{o.orderNumber}</Text>
-                    <Text style={styles.status}>{o.status.replace(/_/g, ' ')}</Text>
+                    <StatusChip status={o.status} label={o.status === 'PLACED' ? 'New' : undefined} />
                   </View>
                   <View style={[styles.row, { marginTop: 4, alignItems: 'center' }]}>
                     <Text style={styles.muted}>{units} item(s) · ₹{o.amounts.total} · {o.paymentMode === 'COD' ? 'Cash' : 'Paid online'}</Text>
@@ -412,7 +413,6 @@ const styles = StyleSheet.create({
   cardNew: { borderColor: C.brand, borderWidth: 2 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   orderNo: { fontFamily: F.heavy, color: C.ink },
-  status: { fontFamily: F.bold, color: C.brand, fontSize: 12 },
   countdown: { alignSelf: 'flex-start', backgroundColor: C.amberSoft, color: C.amber, fontFamily: F.heavy, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
   itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   item: { flex: 1, color: C.ink, fontFamily: F.medium },

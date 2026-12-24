@@ -25,14 +25,15 @@ export function ChatButton({ kind, refId, label = 'Chat or Call', compact }: { k
   };
   return (
     <Pressable onPress={open} disabled={busy} style={({ pressed }) => [s.btn, compact && s.compact, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={label}>
-      {busy ? <ActivityIndicator color={C.brand} size="small" /> : <MessageCircle size={18} color={C.brand} />}
+      {busy ? <ActivityIndicator color={C.brandDark} size="small" /> : <MessageCircle size={17} color={C.brandDark} />}
       <Text style={s.text}>{label}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card },
-  compact: { minHeight: 40, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  text: { color: C.brand, fontFamily: F.bold, fontSize: 15 }
+  // Same soft pill as Btn variant="soft", so it sits evenly next to Call buttons.
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 18, borderRadius: 999, backgroundColor: C.brandSoft },
+  compact: { minHeight: 44, paddingHorizontal: 16, alignSelf: 'flex-start' },
+  text: { color: C.brandDark, fontFamily: F.bold, fontSize: 14.5 }
 });

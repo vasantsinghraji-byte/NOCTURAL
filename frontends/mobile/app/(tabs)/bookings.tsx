@@ -11,7 +11,9 @@ import { inr } from '@/lib/care';
 import { IconTile, serviceIcon, TONES } from '@/lib/icons';
 import { Bike, CalendarDays, CalendarHeart, FileText, FlaskConical, Lock, Navigation, Star, Store, Stethoscope } from 'lucide-react-native';
 import { pickAndUploadPrescription } from '@/lib/prescription';
-import { C, F, PASTELS, shadow, ui } from '@/lib/theme';
+import { C, F, R, depth, ui } from '@/lib/theme';
+import { fmtDay, fmtTime } from '@/lib/market';
+import { StatusChip } from '@/lib/StatusChip';
 import { BrandHeader } from '@/lib/BrandHeader';
 import { NabzMark } from '@/lib/Brand';
 import { chooseReschedule, confirmCancelVisit } from '@/lib/visitActions';
@@ -154,14 +156,14 @@ export default function Bookings() {
       ) : tab === 'visits' ? (
         // After a failed load, don't claim there are none: the error above says why the list is empty.
         visits.length === 0 ? (error ? null : <Empty text="No visits yet. Book a medical staff from Home." />) : visits.map((b, i) => (
-          <View key={b._id} style={[styles.item, { backgroundColor: PASTELS[i % PASTELS.length] }]}>
-            <IconTile icon={serviceIcon(b.serviceType)} bg={C.card} color={TONES[i % TONES.length].fg} size={50} />
+          <View key={b._id} style={styles.item}>
+            <IconTile icon={serviceIcon(b.serviceType)} bg={TONES[i % TONES.length].bg} color={TONES[i % TONES.length].fg} size={48} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={ui.h3}>{b.serviceType.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</Text>
-              <Text style={ui.muted}>{String(b.scheduledDate).slice(0, 10)} · {b.scheduledTime}</Text>
+              <Text style={ui.muted}>{fmtDay(String(b.scheduledDate))} · {b.scheduledTime ? fmtTime(b.scheduledTime) : ''}</Text>
               {b.series && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <Text style={[ui.muted, { fontFamily: F.bold }]}>Session {b.series.index} of {b.series.total}</Text>
+                  {b.series.total > 1 ? <Text style={[ui.muted, { fontFamily: F.bold }]}>Session {b.series.index} of {b.series.total}</Text> : null}
                   {['REQUESTED', 'ASSIGNED', 'CONFIRMED'].includes(b.status) && (
                     <Pressable onPress={() => { setNewPro(null); setChanging(b); }} accessibilityRole="button">
                       <Text style={[styles.cancel, { color: C.brand, marginTop: 0 }]}>Change professional</Text>
@@ -197,7 +199,7 @@ export default function Bookings() {
                   </Pressable>
                 ) : ['REQUESTED', 'ASSIGNED', 'CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'].includes(b.status) && (
                   <Pressable style={styles.track} onPress={() => router.push({ pathname: '/track', params: { id: b._id } })}>
-                    <Navigation size={14} color={C.onNight} />
+                    <Navigation size={14} color={C.brandSoftInk} />
                     <Text style={styles.trackText}>{b.status === 'REQUESTED' ? 'Matching' : 'Track live'}</Text>
                   </Pressable>
                 )}
@@ -212,13 +214,13 @@ export default function Bookings() {
                 )}
               </View>
             </View>
-            <View style={styles.status}><Text style={styles.statusText}>{VISIT_STATUS[b.status] || b.status.replace(/_/g, ' ')}</Text></View>
+            <StatusChip status={b.status} label={VISIT_STATUS[b.status]} />
           </View>
         ))
       ) : (
         orders.length === 0 ? (error ? null : <Empty text="No medicine orders yet." />) : orders.map((o) => (
           <View key={o._id} style={{ gap: 8 }}>
-            <Pressable style={[styles.item, { backgroundColor: C.card }]} onPress={() => openOrder(o._id)}
+            <Pressable style={styles.item} onPress={() => openOrder(o._id)}
               accessibilityRole="button" accessibilityLabel={`Order ${o.orderNumber}, ${o.status.replace(/_/g, ' ').toLowerCase()}. Open details`}>
               <IconTile icon={o.fulfilment === 'STAFF_PICKUP' ? Stethoscope : Bike} size={50} />
               <View style={{ flex: 1, gap: 2 }}>
@@ -252,11 +254,11 @@ export default function Bookings() {
                   </View>
                 )}
                 <Pressable style={[styles.track, { alignSelf: 'flex-start', marginTop: 6 }]} onPress={() => openOrder(o._id)} accessibilityRole="button">
-                  <Navigation size={14} color={C.onNight} />
+                  <Navigation size={14} color={C.brandSoftInk} />
                   <Text style={styles.trackText}>{['DELIVERED', 'CANCELLED', 'REJECTED'].includes(o.status) ? 'Order details' : 'Track order'}</Text>
                 </Pressable>
               </View>
-              <View style={styles.status}><Text style={styles.statusText}>{o.status.replace(/_/g, ' ')}</Text></View>
+              <StatusChip status={o.status} />
             </Pressable>
             {['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(o.status) ? <ChatButton kind="PHARMACY" refId={o._id} label="Chat or Call the Pharmacy" compact /> : null}
             {o.items.filter((it) => it.substitution?.status === 'PENDING').map((it) => (
@@ -325,15 +327,13 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
   segOn: { backgroundColor: '#ffffff', boxShadow: '0 6px 12px -6px rgba(0,0,0,0.35)' },
   segText: { fontFamily: F.bold, color: C.onHeader, fontSize: 13 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, padding: 16, ...shadow, elevation: 0 },
-  status: { backgroundColor: C.card, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start' },
-  statusText: { fontSize: 10, fontFamily: F.heavy, color: C.ink, textTransform: 'uppercase' },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, borderRadius: R.lg, padding: 14, backgroundColor: C.card, ...depth.card },
   rxNote: { gap: 8, marginTop: 6, padding: 10, borderRadius: 12, backgroundColor: C.brandSoft },
   rxBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.brand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   rxBtnText: { color: C.onBrand, fontFamily: F.bold, fontSize: 13 },
   cancel: { color: C.rose, fontFamily: F.bold, marginTop: 6 },
-  track: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.night, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  trackText: { color: C.onNight, fontFamily: F.heavy, fontSize: 12 },
+  track: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.brandSoft, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
+  trackText: { color: C.brandSoftInk, fontFamily: F.bold, fontSize: 12.5 },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, backgroundColor: C.card, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   codeLabel: { fontSize: 11, fontFamily: F.bold, color: C.muted },
   code: { fontSize: 17, fontFamily: F.heavy, color: C.ink, letterSpacing: 3 }
