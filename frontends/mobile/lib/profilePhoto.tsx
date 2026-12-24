@@ -6,6 +6,7 @@ import { Camera } from 'lucide-react-native';
 import { api, describeNetworkError, getAuthToken } from './api';
 import { appAlert } from './dialog';
 import { C, F } from './theme';
+import { uploadFile } from './upload';
 
 /**
  * Profile picture for customers and partners (same as the website). Photos are
@@ -32,7 +33,7 @@ export function PhotoAvatar({ name, url, size = 60, editable = false, onChange }
     setBusy(true);
     try {
       const name = a.fileName || 'photo.jpg';
-      const r = await api.uploadProfilePhoto({ uri: a.uri, name, type: a.mimeType || 'image/jpeg' }, name);
+      const r = await api.uploadProfilePhoto(uploadFile(a.uri, name, a.mimeType || 'image/jpeg'), name);
       setBroken(false);
       onChange?.(r.profilePhoto.url);
     } catch (e) {

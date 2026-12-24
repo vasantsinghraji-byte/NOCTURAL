@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { takePendingCall } from '@/lib/live';
 import { PhotoAvatar } from '@/lib/profilePhoto';
 import { C, F } from '@/lib/theme';
+import { errorText } from '@/lib/errorText';
 
 const LABEL: Record<CallState, string> = {
   connecting: 'Connecting…', ringing: 'Ringing…', connected: '', reconnecting: 'Reconnecting…', ended: 'Call ended', failed: 'Couldn’t connect the call'
@@ -68,7 +69,7 @@ export default function CallScreen() {
         onState: (st) => { setState(st); if (st === 'ended' && !closed.current) finish(); }
       });
       session.current = s;
-      await s.start().catch((e) => { setState('failed'); setError((e && e.message) || 'Couldn’t start the call.'); });
+      await s.start().catch((e) => { setState('failed'); setError(e ? errorText(e) : 'Couldn’t start the call.'); });
     })();
     return () => { cancelled = true; session.current?.end(); client.current?.close(); try { InCallManager.stop(); } catch { /* ignore */ } };
     // eslint-disable-next-line react-hooks/exhaustive-deps

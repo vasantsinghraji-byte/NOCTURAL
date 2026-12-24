@@ -13,6 +13,7 @@ import { success } from './motion';
 import { CATEGORY_LABEL, STATUS_LABEL, categoriesFor, isOpenTicket, needsItems, needsPhoto, needsText } from './ticketOptions';
 import { C, F } from './theme';
 import { fmtWhen } from './when';
+import { uploadFile } from './upload';
 
 type Photo = { uri: string; key?: string; failed?: boolean };
 
@@ -96,7 +97,7 @@ function ReportSheet({ order, category, onClose, onDone }: { order: PharmacyOrde
     const entry: Photo = { uri: a.uri };
     setPhotos((p) => [...p, entry]);
     try {
-      const up = await api.uploadTicketPhoto({ uri: a.uri, name: a.fileName || 'item.jpg', type: a.mimeType || 'image/jpeg' }, a.fileName || 'item.jpg');
+      const up = await api.uploadTicketPhoto(uploadFile(a.uri, a.fileName || 'item.jpg', a.mimeType || 'image/jpeg'), a.fileName || 'item.jpg');
       setPhotos((p) => p.map((x) => (x.uri === a.uri ? { ...x, key: up.key } : x)));
     } catch (e) {
       setPhotos((p) => p.map((x) => (x.uri === a.uri ? { ...x, failed: true } : x)));

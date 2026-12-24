@@ -112,7 +112,7 @@ export default function Pharmacy() {
         const start = res.vendors.find((v) => v._id === cartStoreRef.current) || res.vendors[0];
         if (start) selectVendor(start);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to load pharmacies');
+        setError(describeNetworkError(e));
       } finally {
         setLoading(false);
       }
@@ -151,7 +151,7 @@ export default function Pharmacy() {
       // A kept cart may hold medicines that sold out or are no longer listed.
       if (ownCart) fitCart(res.items);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load storefront');
+      setError(describeNetworkError(e));
     }
   }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import * as Location from 'expo-location';
 import { ApiError, type LatLng, type PatientProfile, type SavedAddress, type ShopKind } from '@medrush/shared';
 import { api } from './api';
+import { errorText } from './errorText';
 import { useAuth } from './auth';
 
 /**
@@ -75,10 +76,8 @@ export const KINDS: Record<ShopKind, { label: string; plural: string; art: 'phys
 
 /** A friendly message for an API error, plus its machine code. */
 export function problem(err: unknown): { message: string; code?: string; details?: any } {
-  if (err instanceof ApiError) return { message: err.message, code: err.code, details: err.details };
-  const message = err instanceof Error ? err.message : '';
-  if (/network request failed|failed to fetch|timeout/i.test(message)) return { message: 'Can’t reach Nabz. Check your internet connection and try again.' };
-  return { message: message || 'Something went wrong. Please try again.' };
+  if (err instanceof ApiError) return { message: errorText(err), code: err.code, details: err.details };
+  return { message: errorText(err) };
 }
 
 /** The signed-in customer's profile (name, phone, saved addresses); refreshable. */

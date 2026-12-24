@@ -14,6 +14,7 @@ import { Badge, BottomSheet, Btn, Card, DateStrip, Empty, Meta, MkHero, Note, Se
 import { PressScale, Skeleton, success } from '@/lib/motion';
 import { C, F, ui } from '@/lib/theme';
 import { ChatButton } from '@/lib/ChatButton';
+import { uploadFile } from '@/lib/upload';
 
 const week = (): SlotDay[] => [-1, 0, 1, 2, 3, 4, 5].map((n) => ({ date: new Date(new Date(`${todayIst()}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10), times: ['x'] }));
 
@@ -58,7 +59,7 @@ export default function LabDesk() {
       const a = r.assets[0];
       const type = a.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
       const name = `report-${o._id}.${type === 'image/png' ? 'png' : 'jpg'}`;
-      act(o._id, () => api.uploadLabReport(o._id, { uri: a.uri, name, type }, name));
+      act(o._id, () => api.uploadLabReport(o._id, uploadFile(a.uri, name, type), name));
     } catch (e) { appAlert('Couldn’t open the camera', problem(e).message); }
   };
 

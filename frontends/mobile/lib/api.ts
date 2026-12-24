@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { connection, createApiClient, type MedRushApi } from '@medrush/shared';
+import { errorText, isNetworkFailure } from './errorText';
 
 const extra = (Constants.expoConfig?.extra ?? {}) as { apiBaseUrl?: string; allowServerOverride?: boolean };
 
@@ -69,14 +70,10 @@ export async function saveServerUrl(input: string): Promise<string> {
 
 /** Human hint for the most common "can't reach the server" causes. */
 export function describeNetworkError(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  if (/network request failed|failed to fetch|timeout/i.test(message)) {
-    // Cloud server: it's the phone's connection, not a laptop setup problem.
-    if (api.getBaseUrl().startsWith('https://')) {
-      return 'Can’t reach Nabz right now. Check your internet connection and try again.';
-    }
+  // A local dev server gets a setup hint; the cloud server means the phone's own connection.
+  if (isNetworkFailure(err) && !api.getBaseUrl().startsWith('https://')) {
     return `Can't reach ${api.getBaseUrl()}. Emulator: use http://10.0.2.2:5000. Phone: use your laptop's Wi-Fi IP, `
       + 'same Wi-Fi network, and allow port 5000 in Windows Firewall.';
   }
-  return message;
+  return errorText(err);
 }

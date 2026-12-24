@@ -3,6 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { api, describeNetworkError } from './api';
 import { appAlert } from './dialog';
+import { uploadFile } from './upload';
+import { errorText } from './errorText';
 
 /** What the customer attached: shown back to them before ordering. */
 export interface UploadedPrescription { key: string; url: string; uri: string; kind: 'image' | 'pdf'; name: string }
@@ -78,7 +80,7 @@ export async function pickAndUploadPrescription(): Promise<UploadedPrescription 
   try {
     file = source === 'file' ? await pickFile() : await pickPhoto(source);
   } catch (e) {
-    appAlert(`Couldn’t open the ${source === 'camera' ? 'camera' : source === 'library' ? 'gallery' : 'files'}`, e instanceof Error ? e.message : String(e));
+    appAlert(`Couldn’t open the ${source === 'camera' ? 'camera' : source === 'library' ? 'gallery' : 'files'}`, errorText(e));
     return null;
   }
   if (!file) return null;
@@ -88,7 +90,7 @@ export async function pickAndUploadPrescription(): Promise<UploadedPrescription 
   }
 
   try {
-    const up = await api.uploadPrescription({ uri: file.uri, name: file.name, type: file.type }, file.name);
+    const up = await api.uploadPrescription(uploadFile(file.uri, file.name, file.type), file.name);
     return { key: up.key, url: up.url, uri: file.uri, kind: file.type === 'application/pdf' ? 'pdf' : 'image', name: file.name };
   } catch (e) {
     appAlert('Upload failed', describeNetworkError(e));

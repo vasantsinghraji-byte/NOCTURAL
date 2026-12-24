@@ -13,6 +13,7 @@ import { UpdatesFeed } from '@/lib/updatesFeed';
 import { useTabBarSpace } from '@/lib/PillTabBar';
 import { ChatButton } from '@/lib/ChatButton';
 import { MessagesIcon } from '@/lib/MessagesIcon';
+import { errorText } from '@/lib/errorText';
 
 const POLL_MS = 10_000;
 
@@ -88,7 +89,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   return (
     <View style={[styles.center, { gap: 12, backgroundColor: C.bg }]}>
       <Text style={styles.orderNo}>Orders couldn’t be shown</Text>
-      <Text style={[styles.muted, { textAlign: 'center' }]}>{error.message}</Text>
+      <Text style={[styles.muted, { textAlign: 'center' }]}>{errorText(error)}</Text>
       <Pressable style={styles.action} onPress={retry} accessibilityRole="button"><Text style={styles.actionText}>Try again</Text></Pressable>
     </View>
   );

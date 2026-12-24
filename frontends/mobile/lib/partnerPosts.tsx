@@ -11,6 +11,7 @@ import { appAlert, appPrompt } from './dialog';
 import { problem } from './market';
 import { success } from './motion';
 import { C, F, clay } from './theme';
+import { uploadFile } from './upload';
 
 const IMAGE_MAX = 10 * 1024 * 1024;
 const VIDEO_MAX = 40 * 1024 * 1024;
@@ -115,7 +116,7 @@ export function MyPostsCard() {
         await api.completePartnerPost(upload.key, caption.trim() || undefined);
       } else {
         const name = a.fileName || (video ? 'video.mp4' : 'photo.jpg');
-        await api.createPartnerPost({ uri: a.uri, name, type: mime }, name, caption.trim() || undefined);
+        await api.createPartnerPost(uploadFile(a.uri, name, mime), name, caption.trim() || undefined);
       }
       success();
       load();

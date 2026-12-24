@@ -18,6 +18,7 @@ import { pickAndUploadPrescription, type UploadedPrescription } from '@/lib/pres
 import { useActiveOrder } from '@/lib/activeOrder';
 import { C, F, R } from '@/lib/theme';
 import { Celebrate } from '@/lib/Celebrate';
+import { errorText } from '@/lib/errorText';
 
 const POLL_MS = 10_000;
 const FINISHED = ['DELIVERED', 'CANCELLED', 'REJECTED'];
@@ -45,7 +46,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <TopBar title="Medicine order" />
-      <Empty title="This order couldn’t be shown" text={`${error.message}. Your order is saved; you can also find it in Bookings → Medicine orders.`}
+      <Empty title="This order couldn’t be shown" text={`${errorText(error)} Your order is saved; you can also find it in Bookings → Medicine orders.`}
         action={<View style={{ gap: 8 }}><Btn label="Try again" onPress={retry} /><Btn variant="ghost" label="Go to Bookings" onPress={() => router.replace({ pathname: '/bookings', params: { tab: 'orders' } })} /></View>} />
     </View>
   );

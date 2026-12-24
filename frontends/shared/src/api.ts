@@ -450,12 +450,11 @@ export class MedRushApi {
   }
 
   /**
-   * Upload a prescription (image/PDF). Pass a browser File/Blob or an object
-   * `{ uri, name, type }` for React Native. Returns the stored file URL.
+   * Upload a prescription (image/PDF). Pass a browser File/Blob, or in the app a
+   * part from mobile/lib/upload.ts (Expo fetch rejects the old `{ uri }` shape). Returns the stored file URL.
    */
   async uploadPrescription(file: unknown, filename = 'prescription'): Promise<{ success: true; url: string; key: string }> {
     const form = new FormData();
-    // Works for both web File/Blob and RN { uri, name, type } shapes.
     form.append('prescription', file as any, filename);
     const res = await this.send('/pharmacy/prescriptions', {
       method: 'POST',

@@ -10,6 +10,7 @@ import { api, describeNetworkError } from '@/lib/api';
 import { appAlert } from '@/lib/dialog';
 import { SheetHandle, useSheetDrag } from '@/lib/motion';
 import { C, F, clay, ui } from '@/lib/theme';
+import { uploadFile } from '@/lib/upload';
 
 /**
  * Partner documents (same as the website's /partner/verification): what this
@@ -164,7 +165,7 @@ function UploadSheet({ item, onClose, onDone }: { item: VerificationItem | null;
         kind: item.kind,
         number: number.trim() || undefined,
         expiresAt: iso || undefined,
-        file: { uri: photo.uri, name, type: photo.mimeType || 'image/jpeg' },
+        file: uploadFile(photo.uri, name, photo.mimeType || 'image/jpeg'),
         filename: name
       });
       onDone();
