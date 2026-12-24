@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useState } from 'react';
+import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { ART_TONES, artTone, F, R } from './theme';
 
@@ -25,9 +25,22 @@ function labelFor(name: string) {
   return word.length > 8 ? word.slice(0, 7) : word;
 }
 
-function MedicineArtInner({ name, form, category, height = 76, style }: {
+export { photoUrl } from './productPhoto';
+
+function MedicineArtInner({ name, form, category, height = 76, style, image }: {
   name: string; form?: string; category?: string; height?: number; style?: StyleProp<ViewStyle>;
+  /** The product's photo: shown on a white tile when it loads, the drawn pack otherwise. */
+  image?: string;
 }) {
+  const [broken, setBroken] = useState(false);
+  if (image && !broken) {
+    return (
+      <View style={[{ height, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
+        <Image source={{ uri: image }} onError={() => setBroken(true)} resizeMode="contain" accessibilityIgnoresInvertColors
+          style={{ width: '86%', height: '86%' }} />
+      </View>
+    );
+  }
   const tone = ART_TONES[artTone(category, name)];
   const shape = SHAPE_OF[form || ''] || 'strip';
   const label = labelFor(name).toUpperCase();

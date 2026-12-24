@@ -7,7 +7,7 @@ import type { StorefrontItem } from '@medrush/shared';
 import { Text } from '@/lib/T';
 import { api, describeNetworkError } from '@/lib/api';
 import { useCart } from '@/lib/cart';
-import { MedicineArt } from '@/lib/MedicineArt';
+import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
 import { AddToCart } from '@/lib/AddToCart';
 import { ProductRow } from '@/lib/ProductRow';
 import { exactSaltOf, saltOf } from '@/lib/medicineSearch';
@@ -72,7 +72,7 @@ export default function ProductDetail() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 120 + insets.bottom }}>
         <Rise>
           <View>
-            <MedicineArt name={m.name} form={m.form} category={m.category} height={220} style={{ borderRadius: 20 }} />
+            <MedicineArt name={m.name} form={m.form} category={m.category} image={photoUrl(m.images)} height={220} style={{ borderRadius: 20 }} />
             {off >= 5 ? <Text style={s.offBadge}>{off}% OFF</Text> : null}
             {m.requiresPrescription ? <Text style={s.rxBadge}>Rx</Text> : null}
           </View>

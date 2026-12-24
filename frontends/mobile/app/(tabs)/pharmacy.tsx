@@ -7,7 +7,8 @@ import {
   Baby, Bandage, ChevronRight, Clock, Droplets, Flame, HeartPulse, LayoutGrid, Leaf, Minus, Pill, PillBottle, Plus, Search,
   ShieldCheck, Sparkles, Sun, Thermometer, Truck, Wallet, Wind, X, Zap, type LucideIcon
 } from 'lucide-react-native';
-import { MedicineArt } from '@/lib/MedicineArt';
+import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
+import { mrpSavings } from '@/lib/savings';
 import { AddToCart } from '@/lib/AddToCart';
 import { useCart } from '@/lib/cart';
 import { applyShortfall, fitToStock, type CartChange } from '@/lib/cartStore';
@@ -270,6 +271,8 @@ export default function Pharmacy() {
     const present = new Set<string>(items.map((it) => it.medicine.category || 'OTHER'));
     return SHELVES.filter((x) => present.has(x.key));
   }, [items]);
+  // "Shop by health need": a picture grid of the shelves, one more column than the products.
+  const needCols = Math.min(4, cols + 1);
   const shown = useMemo(() => items.filter((it) => !shelf || (it.medicine.category || 'OTHER') === shelf), [items, shelf]);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const cartItems = items.filter((it) => cart[it.medicine._id]);
@@ -278,6 +281,7 @@ export default function Pharmacy() {
     .filter(([id]) => id !== active?._id)
     .map(([id, units]) => ({ id, units, name: vendors.find((v) => v._id === id)?.name || 'Another pharmacy' }));
   const cartTotal = cartItems.reduce((sum, it) => sum + it.sellingPrice * cart[it.medicine._id], 0);
+  const savings = mrpSavings(cartItems.map((it) => ({ mrp: it.mrp, sellingPrice: it.sellingPrice, qty: cart[it.medicine._id] })));
   const needsRx = cartItems.some((it) => it.medicine.requiresPrescription);
   const subtotal = Math.round(cartTotal * 100) / 100;
   const etaMinutes = active?.eta ? Math.max(active.eta.prepMinutes, active.eta.assignmentMinutes) + active.eta.lastMileMinutes : null;
@@ -496,6 +500,25 @@ export default function Pharmacy() {
                 })}
               </ScrollView>
             ) : null}
+            {!shelf && shelves.length >= 4 ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={styles.needTitle} accessibilityRole="header">Shop by health need</Text>
+                <View style={styles.needGrid}>
+                  {shelves.slice(0, needCols * 2).map((x) => {
+                    const tone = ART_TONES[artTone(x.key)];
+                    return (
+                      <Pressable key={x.key} onPress={() => setShelf(x.key)} accessibilityRole="button" accessibilityLabel={`Shop ${x.label}`}
+                        style={({ pressed }) => [styles.need, { width: `${100 / needCols}%` }, pressed && { transform: [{ scale: 0.96 }] }]}>
+                        <View style={[styles.needArt, { backgroundColor: tone.bg }]}>
+                          <View style={styles.needDisc}><x.icon size={26} color={tone.fg} strokeWidth={2.1} /></View>
+                        </View>
+                        <Text style={styles.needLabel} numberOfLines={2} maxFontSizeMultiplier={1.5}>{x.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
             <View style={styles.trust}>
               <View style={styles.trustItem}><ShieldCheck size={14} color={C.mint} /><Text style={styles.trustText}>Licensed pharmacies</Text></View>
               <View style={styles.trustItem}><Pill size={14} color={C.mint} /><Text style={styles.trustText}>Pharmacist checks every Rx</Text></View>
@@ -516,7 +539,7 @@ export default function Pharmacy() {
             <FadeInView duration={220} style={[styles.tile, { maxWidth: tileMaxWidth(cols) }]}>
               <Pressable onPress={() => openProduct(it.medicine._id)} accessibilityRole="button" accessibilityLabel={`${it.medicine.name}, ${inr(it.sellingPrice)}. Open details`} style={{ gap: 3 }}>
               <View style={styles.tileImage}>
-                <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} height={76} style={StyleSheet.absoluteFill} />
+                <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} image={photoUrl(it.medicine.images)} height={76} style={StyleSheet.absoluteFill} />
                 {off >= 5 ? <Text style={styles.off}>{off}% OFF</Text> : null}
                 {it.medicine.requiresPrescription ? <Text style={styles.rxTag}>Rx</Text> : null}
               </View>
@@ -561,7 +584,7 @@ export default function Pharmacy() {
             <Gradient from={C.brandLight} to={C.brandDark} radius={R.full} />
             <Gloss radius={R.full} strength={0.6} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.cartCount}>{cartCount} item{cartCount === 1 ? '' : 's'}</Text>
+              <Text style={styles.cartCount}>{cartCount} item{cartCount === 1 ? '' : 's'}{savings > 0 ? ` · saving ${inr(savings)}` : ''}</Text>
               <Text style={styles.cartTotal}>{inr(payable)}{quote ? '' : ' + delivery'}</Text>
             </View>
             <Text style={styles.cartCta}>View cart</Text>
@@ -611,6 +634,11 @@ export default function Pharmacy() {
           <View style={styles.group}>
             <Text style={styles.groupTitle}>Bill details</Text>
             <BillRow label="Item total" value={inr(subtotal)} />
+            {savings > 0 ? (
+              <View style={styles.saveStrip} accessibilityLiveRegion="polite">
+                <Text style={styles.saveText}>You save {inr(savings)} on MRP with this order</Text>
+              </View>
+            ) : null}
             <BillRow
               label={quote && quote.breakdown.distanceKm !== null && quote.deliveryFee > 0 ? `Delivery fee · ${quote.breakdown.chargedKm} km by road` : 'Delivery fee'}
               value={!isPatient ? 'At checkout' : fee === undefined ? '…' : fee === 0 ? 'FREE' : inr(fee)}
@@ -739,6 +767,14 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.full, borderWidth: 1, borderColor: C.border, paddingHorizontal: 18, minHeight: 52, ...depth.card },
   searchPlaceholder: { flex: 1, color: C.muted, fontFamily: F.medium, fontSize: 15 },
   shelf: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: R.full },
+  needTitle: { fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
+  needGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  need: { paddingHorizontal: 4, paddingBottom: 10, gap: 6, alignItems: 'center' },
+  needArt: { width: '100%', aspectRatio: 1, borderRadius: R.lg, alignItems: 'center', justifyContent: 'center' },
+  needDisc: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...depth.card },
+  needLabel: { fontFamily: F.bold, fontSize: 12.5, lineHeight: 16, color: C.ink, textAlign: 'center' },
+  saveStrip: { backgroundColor: C.mintSoft, borderRadius: R.full, paddingHorizontal: 12, paddingVertical: 7, alignSelf: 'flex-start' },
+  saveText: { fontFamily: F.bold, fontSize: 13, color: C.mint },
   shelfText: { fontFamily: F.bold, fontSize: 13 },
   trust: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, paddingHorizontal: 2 },
   trustItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },

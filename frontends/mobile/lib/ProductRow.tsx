@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { isLargeText } from './textScale';
 import type { StorefrontItem } from '@medrush/shared';
 import { Text } from '@/lib/T';
-import { MedicineArt } from './MedicineArt';
+import { MedicineArt, photoUrl } from './MedicineArt';
 import { AddToCart } from './AddToCart';
 import { fewLeft, inr } from './market';
 import { C, F, R } from './theme';
@@ -19,7 +19,7 @@ export function ProductRow({ item, qty, onAdd, onRemove, onOpen, note }: {
     <View style={s.row}>
       <Pressable onPress={onOpen} style={({ pressed }) => [s.main, pressed && { opacity: 0.7 }]} accessibilityRole="button"
         accessibilityLabel={`${m.name}, ${inr(item.sellingPrice)}${m.requiresPrescription ? ', prescription needed' : ''}. Open details`}>
-        <MedicineArt name={m.name} form={m.form} category={m.category} height={64} style={s.art} />
+        <MedicineArt name={m.name} form={m.form} category={m.category} image={photoUrl(m.images)} height={64} style={s.art} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={s.name} numberOfLines={full ? undefined : 2}>{m.name}</Text>
           {m.genericName ? <Text style={s.meta} numberOfLines={full ? undefined : 1}>{m.genericName}</Text> : null}

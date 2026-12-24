@@ -10,7 +10,7 @@ import {
   Activity, CalendarClock, ChevronDown, ChevronRight, Clock, Crown, FlaskConical, LayoutGrid, Map as MapIcon, MapPin as MapPinIcon, PackageCheck, Pill,
   RotateCcw, Search, ShieldCheck, Syringe, Truck, X, Zap, type LucideIcon
 } from 'lucide-react-native';
-import { connection, type CareBooking, type CareService, type HomeBanner, type HomeFeed, type PharmacyOrder, type PharmacyVendor } from '@medrush/shared';
+import { connection, type CareBooking, type CareService, type HomeBanner, type HomeFeed, type PharmacyOrder, type PharmacyVendor, type StorefrontItem } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
@@ -23,7 +23,7 @@ import { BottomSheet } from '@/lib/marketUI';
 import { PressScale, Rise, Skeleton } from '@/lib/motion';
 import { C, F, IS_DARK, OFFER_GRADIENTS, R, SERVICE_GRADIENTS, depth, ui, type ServiceGradient } from '@/lib/theme';
 import { BrandHeader, Gradient, Scrim } from '@/lib/BrandHeader';
-import { MedicineArt } from '@/lib/MedicineArt';
+import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
 import { EmbossTile } from '@/lib/Skeuo';
 import { appAlert } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
@@ -34,6 +34,8 @@ type Mode = 'ASAP' | 'SCHEDULED';
 const DEMO_AREA_KEY = 'nabz.demoArea';
 // Services shown on Home before "See all" (two rows of four).
 const GRID_MAX = 8;
+// Rotating hints in the Home search box (English; Hindi keeps its own placeholder).
+const SEARCH_HINTS = ['Search “injection at home”', 'Search “Dolo 650”', 'Search “wound dressing”', 'Search “physiotherapy”', 'Search “BP check”'];
 const ACTIVE = ['REQUESTED', 'ASSIGNED', 'CONFIRMED', 'EN_ROUTE', 'IN_PROGRESS'];
 const BANNER_LOOK: Record<HomeBanner['kind'], { icon: LucideIcon; tone: keyof typeof OFFER_GRADIENTS }> = {
   PLUS: { icon: Crown, tone: 'plus' },
@@ -63,7 +65,9 @@ function BookHome() {
   const { suggest: easySuggest, setEasy, dismissSuggestion } = useEasyMode();
   const tabSpace = useTabBarSpace();
   const { session } = useAuth();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const [hint, setHint] = useState(0);
+  useEffect(() => { const tm = setInterval(() => setHint((h) => (h + 1) % SEARCH_HINTS.length), 2800); return () => clearInterval(tm); }, []);
   const live = useLiveLocation(DEMO_POINT, 'C-Scheme, Jaipur (demo)');
   // Testers outside the launch city can switch to the Jaipur demo area (remembered).
   const [demoArea, setDemoArea] = useState(false);
@@ -102,6 +106,8 @@ function BookHome() {
   const closeSearch = () => { setSearchOpen(false); Keyboard.dismiss(); };
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<PharmacyOrder[]>([]);
+  // "Top deals near you": the nearest pharmacy's in-stock, no-prescription medicines, biggest discount first.
+  const [deals, setDeals] = useState<{ store: string; storeName: string; items: StorefrontItem[] } | null>(null);
 
   // Reload when the connection comes back, so starting offline does not leave
   // Home empty with a stale "Can't reach Nabz" until the app restarts.
@@ -133,6 +139,16 @@ function BookHome() {
     const tm = setInterval(loadStaff, 20_000);
     return () => clearInterval(tm);
   }, [point, reload]);
+
+  const nearestStore = stores[0]?._id;
+  useEffect(() => {
+    if (!nearestStore) { setDeals(null); return; }
+    api.getVendorStorefront(nearestStore).then((r) => setDeals({
+      store: nearestStore,
+      storeName: r.vendor?.name || 'a pharmacy near you',
+      items: r.items.filter((it) => it.inStock && !it.medicine.requiresPrescription).sort((a, b) => b.discountPercentage - a.discountPercentage).slice(0, 10)
+    })).catch(() => undefined);
+  }, [nearestStore, reload]);
 
   const nursing = useMemo(() => (services || []).filter((s) => s.category !== 'PACKAGE'), [services]);
   const packages = useMemo(() => (services || []).filter((s) => s.category === 'PACKAGE'), [services]);
@@ -222,7 +238,7 @@ function BookHome() {
         <View ref={searchRef} style={styles.searchBox} onLayout={measureSearch}>
           <Search size={18} color={C.muted} />
           <TextInput value={query} onChangeText={(v) => { setQuery(v); setSearchOpen(true); measureSearch(); }} onFocus={() => { measureSearch(); setSearchOpen(true); }}
-            placeholder={t('home.search')} placeholderTextColor={C.muted} style={styles.searchInput} accessibilityLabel="Search services" returnKeyType="search"
+            placeholder={lang === 'en' ? SEARCH_HINTS[hint] : t('home.search')} placeholderTextColor={C.muted} style={styles.searchInput} accessibilityLabel="Search services" returnKeyType="search"
             onSubmitEditing={() => { if (suggestions[0]) { closeSearch(); setQuery(''); pick(suggestions[0]); } }} />
           {query ? <Pressable hitSlop={10} onPress={() => { setQuery(''); closeSearch(); }} accessibilityRole="button" accessibilityLabel="Clear search"><X size={16} color={C.muted} /></Pressable> : null}
         </View>
@@ -316,6 +332,24 @@ function BookHome() {
           </ScrollView>
         ) : null}
 
+        {deals && deals.items.length > 0 && (
+          <>
+            <View style={styles.sectionRow}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.sectionTitle}>Top deals near you</Text>
+                <Text style={ui.muted} numberOfLines={1}>From {deals.storeName.split(' · ')[0]}</Text>
+              </View>
+              <Pressable onPress={() => router.push({ pathname: '/pharmacy', params: { store: deals.store } })} hitSlop={10} accessibilityRole="button"><Text style={styles.sectionLink}>See all</Text></Pressable>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 18, paddingVertical: 6 }}>
+              {deals.items.map((it) => (
+                <ProdCard key={it.inventoryId} name={it.medicine.name} form={it.medicine.form} pack={it.medicine.packSize} image={photoUrl(it.medicine.images)}
+                  price={it.sellingPrice} mrp={it.mrp} onAdd={() => router.push({ pathname: '/pharmacy', params: { store: deals.store, add: it.medicine._id } })} />
+              ))}
+            </ScrollView>
+          </>
+        )}
+
         {buyAgain.length > 0 && (
           <>
             <View style={styles.sectionRow}>
@@ -323,29 +357,10 @@ function BookHome() {
               <Pressable onPress={() => router.push('/pharmacy')} hitSlop={10} accessibilityRole="button"><Text style={styles.sectionLink}>See all</Text></Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 18, paddingVertical: 6 }}>
-              {buyAgain.map((m) => {
-                const off = m.mrp && m.mrp > m.price ? Math.round(((m.mrp - m.price) / m.mrp) * 100) : 0;
-                return (
-                  <View key={m.medicine} style={styles.prod}>
-                    <View style={styles.prodImg}>
-                      <MedicineArt name={m.name} form={m.form} height={84} style={StyleSheet.absoluteFill} />
-                      {off >= 5 ? <Text style={styles.prodOff}>{off}% OFF</Text> : null}
-                    </View>
-                    <Text style={styles.prodName} numberOfLines={2}>{m.name}</Text>
-                    {m.pack ? <Text style={styles.prodPack} numberOfLines={1}>{m.pack}</Text> : null}
-                    <View style={styles.prodRow}>
-                      <View>
-                        <Text style={styles.prodPrice}>{money(m.price)}</Text>
-                        {off >= 5 ? <Text style={styles.prodMrp}>{money(m.mrp as number)}</Text> : null}
-                      </View>
-                      <Pressable onPress={() => router.push({ pathname: '/pharmacy', params: { store: m.store, add: m.medicine } })} accessibilityRole="button" accessibilityLabel={`Add ${m.name}`}
-                        style={({ pressed }) => [styles.addBtn, pressed && { backgroundColor: C.brandSoft }]}>
-                        <Text style={styles.addText}>ADD</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
+              {buyAgain.map((m) => (
+                <ProdCard key={m.medicine} name={m.name} form={m.form} pack={m.pack} price={m.price} mrp={m.mrp}
+                  onAdd={() => router.push({ pathname: '/pharmacy', params: { store: m.store, add: m.medicine } })} />
+              ))}
             </ScrollView>
           </>
         )}
@@ -470,6 +485,31 @@ function ServiceTile({ service, onPress }: { service: CareService; onPress: () =
 }
 
 /** The four big "What do you need?" tiles: embossed icon, label, optional badge. */
+/** A medicine card for the Home rails: photo or drawn pack, discount, price and ADD. */
+function ProdCard({ name, form, pack, image, price, mrp, onAdd }: { name: string; form?: string; pack?: string; image?: string; price: number; mrp?: number; onAdd: () => void }) {
+  const off = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+  return (
+    <View style={styles.prod}>
+      <View style={styles.prodImg}>
+        <MedicineArt name={name} form={form} image={image} height={84} style={StyleSheet.absoluteFill} />
+        {off >= 5 ? <Text style={styles.prodOff}>{off}% OFF</Text> : null}
+      </View>
+      <Text style={styles.prodName} numberOfLines={2}>{name}</Text>
+      {pack ? <Text style={styles.prodPack} numberOfLines={1}>{pack}</Text> : null}
+      <View style={styles.prodRow}>
+        <View>
+          <Text style={styles.prodPrice}>{money(price)}</Text>
+          {off >= 5 ? <Text style={styles.prodMrp}>{money(mrp as number)}</Text> : null}
+        </View>
+        <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add ${name}`}
+          style={({ pressed }) => [styles.addBtn, pressed && { transform: [{ scale: 0.95 }] }]}>
+          <Text style={styles.addText}>ADD</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /**
  * A service card in the Home bento grid: a vivid gradient with a glass icon
  * chip, a big faint icon as artwork and a white label on a soft scrim. `big`
@@ -538,14 +578,14 @@ const styles = StyleSheet.create({
   bentoSub: { fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.94)', marginTop: 3, maxWidth: '78%' },
   prod: { width: 132, backgroundColor: C.card, borderRadius: R.lg, padding: 8, ...depth.card },
   prodImg: { height: 84, borderRadius: R.md, overflow: 'hidden' },
-  prodOff: { position: 'absolute', top: 0, left: 0, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 6, paddingVertical: 3, borderTopLeftRadius: R.md, borderBottomRightRadius: 8, overflow: 'hidden' },
+  prodOff: { position: 'absolute', top: 6, left: 6, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.full, overflow: 'hidden' },
   prodName: { fontFamily: F.bold, fontSize: 13, lineHeight: 17, color: C.ink, marginTop: 8, minHeight: 34 },
   prodPack: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 2 },
   prodRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
-  prodPrice: { fontFamily: F.heavy, fontSize: 14, color: C.ink },
+  prodPrice: { fontFamily: F.display, fontSize: 16, color: C.ink },
   prodMrp: { fontFamily: F.medium, fontSize: 11, color: C.muted, textDecorationLine: 'line-through' },
-  addBtn: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, borderRadius: R.sm, minHeight: 34, minWidth: 58, alignItems: 'center', justifyContent: 'center', boxShadow: `inset 0 -2px 0 rgba(${C.tint},0.12), 0 4px 10px -6px rgba(${C.tint},0.5)` },
-  addText: { fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.6, color: C.brand },
+  addBtn: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.brandSoft, borderRadius: R.full, minHeight: 36, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
+  addText: { fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.8, color: C.brandSoftInk },
   demoPill: { backgroundColor: C.amberSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   demoPillText: { color: C.amber, fontFamily: F.heavy, fontSize: 10, letterSpacing: 1 },
   exitDemo: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
