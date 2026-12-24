@@ -336,7 +336,10 @@ export default function Pharmacy() {
     }
     if (!active) return;
     if (!address.line1.trim() || !/^\d{6}$/.test(address.pincode)) {
-      appAlert('Address needed', 'Enter the delivery address and a 6-digit pincode.');
+      // Far from every saved address, nothing is filled in on purpose: point at the chips.
+      appAlert('Address needed', !forOther && deliverableAddresses(saved).length
+        ? 'Tap one of your saved addresses under Deliver to, or type the address and a 6-digit pincode.'
+        : 'Enter the delivery address and a 6-digit pincode.');
       return;
     }
     if (needsRx && !rx?.key) {
