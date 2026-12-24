@@ -7,7 +7,6 @@ import { pickActive, type ActiveItem } from './activeItems';
 import { Text } from '@/lib/T';
 import { api } from './api';
 import { useAuth } from './auth';
-import { BrandGradient } from './BrandHeader';
 import { C, F, depth } from './theme';
 
 /**
@@ -15,7 +14,7 @@ import { C, F, depth } from './theme';
  * on every tab, like a live food-delivery order. Tap it for the full screen and
  * keep browsing the rest of the app meanwhile. What qualifies: lib/activeItems.ts.
  */
-export const STRIP_SPACE = 76; // strip height + gap above the tab bar
+export const STRIP_SPACE = 62; // strip height (52) + gap above the tab bar
 const REFRESH_MS = 15_000;
 
 interface ActiveState { item: ActiveItem | null; refresh: () => void }
@@ -67,9 +66,8 @@ export function LiveOrderStrip({ item, bottom }: { item: ActiveItem; bottom: num
   return (
     <Pressable onPress={() => openActive(item)} style={({ pressed }) => [s.strip, { bottom }, depth.raised, pressed && { transform: [{ scale: 0.98 }] }]}
       accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle}. Open`}>
-      <BrandGradient radius={18} />
       <View style={s.icon}>
-        <Icon size={20} color={C.onHeader} />
+        <Icon size={18} color={C.brand} strokeWidth={2.4} />
         {item.live ? <View style={s.pulse} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -77,21 +75,22 @@ export function LiveOrderStrip({ item, bottom }: { item: ActiveItem; bottom: num
         <Text style={s.sub} numberOfLines={1}>{item.subtitle}</Text>
       </View>
       {item.unread > 0 ? (
-        <View style={s.unread}><MessageCircle size={12} color={C.ink} /><Text style={s.unreadText}>{item.unread}</Text></View>
+        <View style={s.unread}><MessageCircle size={12} color="#ffffff" /><Text style={s.unreadText}>{item.unread}</Text></View>
       ) : null}
       {item.more > 0 ? <Text style={s.more}>+{item.more}</Text> : null}
-      <ChevronRight size={20} color={C.onHeader} />
+      <ChevronRight size={18} color={C.muted} />
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  strip: { position: 'absolute', left: 12, right: 12, height: 64, borderRadius: 18, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, backgroundColor: C.brand },
-  icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
+  // Slim white bar (quick-commerce style): the order is a glance, not a banner over the products.
+  strip: { position: 'absolute', left: 12, right: 12, height: 52, borderRadius: 16, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, backgroundColor: C.card, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.brandSoft },
   pulse: { position: 'absolute', top: -3, right: -3, width: 12, height: 12, borderRadius: 6, backgroundColor: C.mint, borderWidth: 2, borderColor: '#ffffff' },
-  title: { color: C.onHeader, fontFamily: F.bold, fontSize: 15 },
-  sub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 12.5, marginTop: 1 },
-  unread: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.plus, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
-  unreadText: { color: C.ink, fontFamily: F.heavy, fontSize: 11 },
-  more: { color: C.onHeader, fontFamily: F.bold, fontSize: 12 }
+  title: { color: C.ink, fontFamily: F.bold, fontSize: 14 },
+  sub: { color: C.muted, fontFamily: F.medium, fontSize: 12, marginTop: 1 },
+  unread: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.brand, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
+  unreadText: { color: '#ffffff', fontFamily: F.heavy, fontSize: 11 },
+  more: { color: C.inkSoft, fontFamily: F.bold, fontSize: 12 }
 });

@@ -69,6 +69,8 @@ export default function Pharmacy() {
   // Saved addresses: one is filled in at checkout (lib/cartAddress.ts), the rest are a tap away.
   const [saved, setSaved] = useState<SavedAddress[]>([]);
   const [located, setLocated] = useState(false);
+  const [storeLoading, setStoreLoading] = useState(false);
+  const loadingForRef = useRef<string | null>(null);
   const [rx, setRx] = useState<UploadedPrescription | null>(null);
   const [placing, setPlacing] = useState(false);
   const [paySheet, setPaySheet] = useState(false);
@@ -150,15 +152,21 @@ export default function Pharmacy() {
     setActive(v);
     setShelf(null);
     setItems([]);
+    // Until its shelf arrives the list shows loading cards, not "no medicines listed".
+    loadingForRef.current = v._id;
+    setStoreLoading(true);
     selectStore(v._id); // each store keeps its own cart (lib/cart.tsx)
     try {
       const res = await api.getVendorStorefront(v._id);
+      if (loadingForRef.current !== v._id) return; // a newer store was picked meanwhile
       setItems(res.items);
       if (res.vendor && !v.address) setActive((a) => (a && a._id === v._id ? { ...res.vendor, ...a, name: res.vendor.name || a.name } : a));
       // This store's kept cart may hold medicines that sold out or are no longer listed.
       fitCart(res.items);
     } catch (e) {
-      setError(describeNetworkError(e));
+      if (loadingForRef.current === v._id) setError(describeNetworkError(e));
+    } finally {
+      if (loadingForRef.current === v._id) setStoreLoading(false);
     }
   }
 
@@ -435,18 +443,7 @@ export default function Pharmacy() {
         </BrandHeader>
         <View style={{ padding: 12, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[150, 120, 120].map((w, i) => <Skeleton key={i} height={38} width={w} radius={19} />)}</View>
-          {[0, 1].map((r) => (
-            <View key={r} style={{ flexDirection: 'row', gap: 8 }}>
-              {[0, 1, 2].map((i) => (
-                <View key={i} style={{ flex: 1, gap: 6 }}>
-                  <Skeleton height={104} radius={14} />
-                  <Skeleton height={12} width="85%" radius={6} />
-                  <Skeleton height={10} width="50%" radius={5} />
-                  <Skeleton height={14} width="40%" radius={6} />
-                </View>
-              ))}
-            </View>
-          ))}
+          <CardSkeletons />
         </View>
       </View>
     );
@@ -551,7 +548,7 @@ export default function Pharmacy() {
         numColumns={cols}
         columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 4, gap: 8, paddingBottom: tabSpace + (cartCount > 0 ? 72 : 0) }}
-        ListEmptyComponent={<Text style={[styles.muted, { padding: 16 }]}>{items.length ? 'Nothing on this shelf right now.' : active ? 'This pharmacy has no medicines listed yet.' : 'No pharmacy delivers here yet.'}</Text>}
+        ListEmptyComponent={storeLoading ? <CardSkeletons /> : <Text style={[styles.muted, { padding: 16 }]}>{items.length ? 'Nothing on this shelf right now.' : active ? 'This pharmacy has no medicines listed yet.' : 'No pharmacy delivers here yet.'}</Text>}
         renderItem={({ item: it }) => {
           const off = it.mrp > it.sellingPrice ? Math.round(((it.mrp - it.sellingPrice) / it.mrp) * 100) : 0;
           const qty = cart[it.medicine._id] || 0;
@@ -756,6 +753,26 @@ function BillRow({ label, value, strong, good }: { label: string; value: string;
     <View style={styles.billRow}>
       <Text style={[strong ? styles.billStrong : styles.billLabel, { flex: 1 }]}>{label}</Text>
       <Text style={[strong ? styles.billStrong : styles.billValue, { flexShrink: 0, textAlign: 'right' }, good && { color: C.mint }]}>{value}</Text>
+    </View>
+  );
+}
+
+/** Two rows of product-card placeholders, shaped like the real cards. */
+function CardSkeletons() {
+  return (
+    <View style={{ gap: 12 }}>
+      {[0, 1].map((r) => (
+        <View key={r} style={{ flexDirection: 'row', gap: 8 }}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ flex: 1, gap: 6 }}>
+              <Skeleton height={104} radius={14} />
+              <Skeleton height={12} width="85%" radius={6} />
+              <Skeleton height={10} width="50%" radius={5} />
+              <Skeleton height={14} width="40%" radius={6} />
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

@@ -13,7 +13,7 @@ import { Gradient } from './BrandHeader';
 
 /**
  * Bottom tab bar shared by the customer and partner apps: a dark dock that
- * floats above the bottom edge, with a glowing brand-colour bubble that slides
+ * floats above the bottom edge, with a flat brand-colour bubble that slides
  * to the tab you pick (raspberry in Nabz, green in Nabz Partner). Every tab
  * keeps its word under the icon: icons alone are easy to misread.
  * (The file keeps its old name so the layouts don't change.)
@@ -73,7 +73,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {tabWidth && index >= 0 ? (
         <Animated.View pointerEvents="none"
-          style={[s.bubble, { width: tabWidth, borderRadius: radius - PAD, transform: [{ translateX: x }], boxShadow: `0 6px 18px -4px ${C.brand}` }]}>
+          style={[s.bubble, { width: tabWidth, borderRadius: radius - PAD, transform: [{ translateX: x }] }]}>
           <Gradient from={C.brandLight} to={C.brandDark} radius={radius - PAD} />
         </Animated.View>
       ) : null}

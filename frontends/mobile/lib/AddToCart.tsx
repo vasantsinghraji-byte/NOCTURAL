@@ -35,7 +35,7 @@ export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', s
     last.current = qty;
   }, [qty, reduce, bump, pop]);
   // sm: the compact control that sits on a product photo's corner.
-  const h = size === 'lg' ? 48 : size === 'sm' ? 34 : 36;
+  const h = size === 'lg' ? 48 : size === 'sm' ? 30 : 36;
   const sm = size === 'sm';
 
   if (!qty) {
@@ -43,8 +43,8 @@ export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', s
       <View style={style}>
         <Pressable onPress={onAdd} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Add ${name}`} accessibilityState={{ disabled: !!disabled }}
           hitSlop={sm ? 6 : undefined} style={({ pressed }) => [s.add, sm && s.addSm, { minHeight: h }, pressed && s.addPressed, disabled && { opacity: 0.5 }]}>
-          <Text style={[s.addText, size === 'lg' && { fontSize: 15 }]}>ADD</Text>
-          {sm ? <Plus size={13} color={C.brand} strokeWidth={3} style={s.addPlus} /> : null}
+          <Text style={[s.addText, size === 'lg' && { fontSize: 15 }, sm && { fontSize: 12 }]}>ADD</Text>
+          {sm ? <Plus size={11} color={C.brand} strokeWidth={3.2} style={s.addPlus} /> : null}
         </Pressable>
       </View>
     );
@@ -73,9 +73,9 @@ export function AddToCartPlaceholder({ size = 'md' }: { size?: 'md' | 'lg' }) {
 
 const s = StyleSheet.create({
   add: { borderRadius: R.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, boxShadow: `inset 0 -2px 0 rgba(${C.tint},0.12), 0 4px 10px -6px rgba(${C.tint},0.5)` },
-  addSm: { flexDirection: 'row', gap: 3, paddingHorizontal: 14, borderRadius: 10, backgroundColor: C.card, boxShadow: `0 4px 12px -4px rgba(${C.inkRgb},0.28)` },
+  addSm: { flexDirection: 'row', gap: 2, paddingHorizontal: 10, borderWidth: 1, borderRadius: 10, backgroundColor: C.card, boxShadow: `0 4px 12px -4px rgba(${C.inkRgb},0.28)` },
   addPlus: { marginTop: -1 },
-  stepperSm: { borderRadius: 10, minWidth: 88 },
+  stepperSm: { borderRadius: 10, minWidth: 76 },
   addPressed: { backgroundColor: C.brandSoft, boxShadow: 'none', transform: [{ scale: 0.97 }] },
   addText: { color: C.brand, fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.6 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: R.sm, backgroundColor: C.brand, ...depth.button },

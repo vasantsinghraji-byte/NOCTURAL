@@ -51,9 +51,6 @@ export default function Welcome() {
     <View style={styles.screen}>
       <StatusBar style="light" />
       <BrandGradient pulse={false} />
-      <View style={[styles.orb, { top: -120, right: -90, backgroundColor: 'rgba(255,255,255,0.07)' }]} />
-      <View style={[styles.orb, { top: 260, left: -140, width: 300, height: 300, backgroundColor: `${C.glowA}22` }]} />
-      <View style={[styles.orb, { bottom: -160, right: -120, width: 340, height: 340, backgroundColor: `${C.glowB}26` }]} />
 
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>
         <View style={styles.topRow}>
@@ -114,7 +111,6 @@ export default function Welcome() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.brand, overflow: 'hidden' },
-  orb: { position: 'absolute', width: 360, height: 360, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)' },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lang: { flexDirection: 'row', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, borderRadius: 999, padding: 3 },
   langBtn: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
