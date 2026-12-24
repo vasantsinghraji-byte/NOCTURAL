@@ -4,27 +4,12 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { C, IS_DARK, depth } from './theme';
 
 /**
- * Skeuomorphic detail (docs/design/brand-ui): light falls from the top, so a
- * raised surface is brightest at its top edge. Gloss is that highlight; put it
- * inside any filled button or bar (it ignores touches and follows the radius).
+ * Gloss was a top-edge sheen for filled buttons. The design is now flat, so it
+ * draws nothing; callers keep it so a later look can return in one place.
  */
-export function Gloss({ radius = 12, strength = 1 }: { radius?: number; strength?: number }) {
-  const id = useId().replace(/:/g, '');
-  return (
-    <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]} pointerEvents="none">
-      <Svg width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id={`gl${id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity={0.30 * strength} />
-            <Stop offset="0.48" stopColor="#ffffff" stopOpacity={0.08 * strength} />
-            <Stop offset="0.52" stopColor="#ffffff" stopOpacity={0} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0.10 * strength} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#gl${id})`} />
-      </Svg>
-    </View>
-  );
+export function Gloss(_props: { radius?: number; strength?: number }) {
+  // Flat design: no sheen. Kept so existing callers need no change.
+  return null;
 }
 
 /**

@@ -98,9 +98,11 @@ export default function Pharmacy() {
         if (status === 'granted') {
           // A GPS fix can take ages indoors: use the last known position, and
           // never wait more than 8 s before showing stores.
-          const fix = await Promise.race([
+          // A fix from the last 10 minutes (within 500 m) shows stores at once; only without one wait for GPS.
+          const recent = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000, requiredAccuracy: 500 }).catch(() => null);
+          const fix = recent || await Promise.race([
             Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000))
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))
           ]).catch(() => null);
           const pos = fix || await Location.getLastKnownPositionAsync().catch(() => null);
           if (pos) {
@@ -424,15 +426,27 @@ export default function Pharmacy() {
   if (loading) {
     return (
       <View style={styles.screen}>
-        <BrandHeader style={{ paddingBottom: 16 }}>
-          <Text style={styles.title}>Pharmacy</Text>
-          <Text style={styles.headerSub} numberOfLines={1}>Finding pharmacies near you…</Text>
+        <BrandHeader style={styles.head}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Pharmacy</Text>
+            <Text style={styles.headerSub} numberOfLines={1}>Finding stores near you…</Text>
+          </View>
+          <View style={[styles.search, { opacity: 0.9 }]}><Search size={18} color={C.muted} /><Text style={styles.searchPlaceholder}>Search medicines</Text></View>
         </BrandHeader>
-        <View style={{ padding: 12, gap: 10 }}>
-          <Skeleton height={40} width="70%" radius={20} />
-          <Skeleton height={48} radius={16} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={220} radius={16} style={{ flex: 1 }} />)}</View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={220} radius={16} style={{ flex: 1 }} />)}</View>
+        <View style={{ padding: 12, gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{[150, 120, 120].map((w, i) => <Skeleton key={i} height={38} width={w} radius={19} />)}</View>
+          {[0, 1].map((r) => (
+            <View key={r} style={{ flexDirection: 'row', gap: 8 }}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={{ flex: 1, gap: 6 }}>
+                  <Skeleton height={104} radius={14} />
+                  <Skeleton height={12} width="85%" radius={6} />
+                  <Skeleton height={10} width="50%" radius={5} />
+                  <Skeleton height={14} width="40%" radius={6} />
+                </View>
+              ))}
+            </View>
+          ))}
         </View>
       </View>
     );
@@ -451,15 +465,18 @@ export default function Pharmacy() {
 
   return (
     <View style={styles.screen}>
-      <BrandHeader style={{ paddingBottom: 16 }}>
+      <BrandHeader style={styles.head}>
         <View style={styles.header}>
           <Text style={styles.title}>Pharmacy</Text>
           <View style={styles.promise}>
-            <Clock size={14} color={C.ink} />
+            <Clock size={13} color={C.wine2} strokeWidth={2.6} />
             <Text style={styles.promiseText}>{etaMinutes ? etaShort(etaMinutes).toUpperCase() : '~30 MIN'}</Text>
           </View>
         </View>
-        <Text style={styles.headerSub} numberOfLines={1}>Medicines from licensed pharmacies near you</Text>
+        <Pressable style={({ pressed }) => [styles.search, pressed && { opacity: 0.85 }]} onPress={openSearch} accessibilityRole="search" accessibilityLabel="Search medicines">
+          <Search size={18} color={C.brand} strokeWidth={2.4} />
+          <Text style={styles.searchPlaceholder} numberOfLines={1}>{active ? `Search ${active.name.split(' · ')[0]}` : 'Search medicines'}</Text>
+        </Pressable>
       </BrandHeader>
       {error && <Text style={styles.error}>{error}</Text>}
 
@@ -484,11 +501,8 @@ export default function Pharmacy() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={items.length ? (
           <View style={{ gap: 10, paddingBottom: 4 }}>
-            <Pressable style={({ pressed }) => [styles.search, pressed && { opacity: 0.85 }]} onPress={openSearch} accessibilityRole="search" accessibilityLabel="Search medicines">
-              <Search size={18} color={C.muted} />
-              <Text style={styles.searchPlaceholder} numberOfLines={1}>{active ? `Search ${active.name.split(' · ')[0]}: name or salt` : 'Search medicines'}</Text>
-            </Pressable>
-            {shelves.length > 1 ? (
+            {/* Chips once a shelf is picked (or few shelves); otherwise the picture grid below is the way in. */}
+            {shelves.length > 1 && (shelf || shelves.length < 4) ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -12 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 12 }}>
                 {[{ key: '', label: 'All', icon: LayoutGrid }, ...shelves].map((x) => {
                   const on = (shelf || '') === x.key;
@@ -522,11 +536,14 @@ export default function Pharmacy() {
                 </View>
               </View>
             ) : null}
-            <View style={styles.trust}>
-              <View style={styles.trustItem}><ShieldCheck size={14} color={C.mint} /><Text style={styles.trustText}>Licensed pharmacies</Text></View>
-              <View style={styles.trustItem}><Pill size={14} color={C.mint} /><Text style={styles.trustText}>Pharmacist checks every Rx</Text></View>
-              <View style={styles.trustItem}><Wallet size={14} color={C.mint} /><Text style={styles.trustText}>Cash or UPI on delivery</Text></View>
-            </View>
+            {!shelf && shelves.length >= 4 ? <Text style={styles.needTitle} accessibilityRole="header">All medicines</Text> : null}
+          </View>
+        ) : undefined}
+        ListFooterComponent={items.length ? (
+          <View style={styles.trust}>
+            <View style={styles.trustItem}><ShieldCheck size={15} color={C.mint} /><Text style={styles.trustText}>Licensed pharmacies only</Text></View>
+            <View style={styles.trustItem}><Pill size={15} color={C.mint} /><Text style={styles.trustText}>A pharmacist checks every prescription</Text></View>
+            <View style={styles.trustItem}><Wallet size={15} color={C.mint} /><Text style={styles.trustText}>Cash or UPI on delivery</Text></View>
           </View>
         ) : undefined}
         keyExtractor={(it) => it.inventoryId}
@@ -540,28 +557,32 @@ export default function Pharmacy() {
           const qty = cart[it.medicine._id] || 0;
           return (
             <FadeInView duration={220} style={[styles.tile, { maxWidth: tileMaxWidth(cols) }]}>
-              <Pressable onPress={() => openProduct(it.medicine._id)} accessibilityRole="button" accessibilityLabel={`${it.medicine.name}, ${inr(it.sellingPrice)}. Open details`} style={{ gap: 3 }}>
-              <View style={styles.tileImage}>
-                <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} image={photoUrl(it.medicine.images)} height={76} style={StyleSheet.absoluteFill} />
-                {off >= 5 ? <Text style={styles.off}>{off}% OFF</Text> : null}
-                {it.medicine.requiresPrescription ? <Text style={styles.rxTag}>Rx</Text> : null}
+              <View>
+                <Pressable onPress={() => openProduct(it.medicine._id)} accessibilityRole="button" accessibilityLabel={`${it.medicine.name}, ${inr(it.sellingPrice)}. Open details`} style={styles.tileImage}>
+                  <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} image={photoUrl(it.medicine.images)} height={104} style={StyleSheet.absoluteFill} />
+                  {!it.inStock ? <View style={styles.soldOut}><Text style={styles.soldOutText}>Out of stock</Text></View> : null}
+                </Pressable>
+                {off >= 5 ? <View style={styles.off} pointerEvents="none"><Text style={styles.offText}>{off}%</Text><Text style={styles.offSub}>OFF</Text></View> : null}
+                {it.medicine.requiresPrescription ? <Text style={styles.rxTag} pointerEvents="none">Rx</Text> : null}
+                {it.inStock ? (
+                  <AddToCart size="sm" qty={qty} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} style={styles.addOnPhoto} />
+                ) : null}
               </View>
-              <Text style={styles.tileName} numberOfLines={nameLines(cols)}>{it.medicine.name}</Text>
-              <Text style={styles.tileMeta} numberOfLines={cols >= 3 ? 2 : undefined}>{it.medicine.packSize || it.medicine.form}</Text>
-              {it.inStock && fewLeft(it.maxQty) ? <Text style={styles.fewLeft}>{fewLeft(it.maxQty)}</Text> : null}
+              <Pressable onPress={() => openProduct(it.medicine._id)} accessible={false} style={{ gap: 2, paddingTop: 14, flexGrow: 1 }}>
+                <Text style={styles.tileMeta} numberOfLines={1}>{it.medicine.packSize || it.medicine.form}</Text>
+                <Text style={styles.tileName} numberOfLines={nameLines(cols)}>{it.medicine.name}</Text>
+                {it.inStock && fewLeft(it.maxQty) ? <Text style={styles.fewLeft}>{fewLeft(it.maxQty)}</Text> : null}
               </Pressable>
               <View style={{ marginTop: 'auto', gap: 6 }}>
-                <View>
+                <View style={styles.priceRow}>
                   <Text style={styles.tilePrice}>{inr(it.sellingPrice)}</Text>
-                  {it.mrp > it.sellingPrice ? <Text style={styles.strike}>MRP {inr(it.mrp)}</Text> : null}
+                  {it.mrp > it.sellingPrice ? <Text style={styles.strike}>{inr(it.mrp)}</Text> : null}
                 </View>
                 {!it.inStock ? (
                   <Pressable style={styles.findBtn} onPress={() => findElsewhere(it.medicine._id, it.medicine.name)} accessibilityRole="button" accessibilityLabel={`${it.medicine.name} is out of stock. Find it nearby`}>
                     <Text style={styles.findBtnText}>Find nearby</Text>
                   </Pressable>
-                ) : (
-                  <AddToCart qty={qty} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} />
-                )}
+                ) : null}
               </View>
             </FadeInView>
           );
@@ -748,10 +769,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.bg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  title: { fontFamily: F.displayHeavy, fontSize: 32, color: C.onHeader, letterSpacing: -0.9 },
+  head: { paddingBottom: 14, gap: 12 },
+  title: { fontFamily: F.displayHeavy, fontSize: 26, color: C.onHeader, letterSpacing: -0.7 },
   headerSub: { fontFamily: F.semi, fontSize: 13, color: C.onHeaderMuted, marginTop: 2 },
-  promise: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.coral, borderRadius: R.full, paddingHorizontal: 12, paddingVertical: 7, ...depth.button },
-  promiseText: { fontFamily: F.heavy, fontSize: 12.5, color: C.ink, letterSpacing: 0.4 },
+  promise: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.coral, borderRadius: R.full, paddingHorizontal: 11, paddingVertical: 6 },
+  promiseText: { fontFamily: F.heavy, fontSize: 12, color: C.wine2, letterSpacing: 0.4 },
   // No fixed height: large phone font sizes must not clip the store names.
   vendorBar: { flexGrow: 0, flexShrink: 0 },
   chip: { minHeight: 40, maxWidth: 260, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.card, borderRadius: R.full, borderWidth: 1.5, borderColor: C.border, ...depth.card },
@@ -765,9 +787,13 @@ const styles = StyleSheet.create({
   otherCartsText: { flex: 1, color: C.ink, fontFamily: F.medium, fontSize: 13, lineHeight: 18 },
   muted: { color: C.muted, fontSize: 13, fontFamily: F.medium },
   error: { backgroundColor: C.roseSoft, color: C.roseInk, padding: 10, marginHorizontal: 16, marginTop: 10, borderRadius: R.md, fontFamily: F.semi },
-  tile: { flexGrow: 1, flexBasis: 0, maxWidth: '32.4%', minHeight: 232, backgroundColor: C.card, borderRadius: R.lg, padding: 8, gap: 3, ...depth.card },
-  tileImage: { height: 76, borderRadius: R.md, overflow: 'hidden', marginBottom: 6 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.full, borderWidth: 1, borderColor: C.border, paddingHorizontal: 18, minHeight: 52, ...depth.card },
+  tile: { flexGrow: 1, flexBasis: 0, maxWidth: '32.4%', backgroundColor: C.card, borderRadius: R.lg, padding: 6, paddingBottom: 10, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  tileImage: { height: 104, borderRadius: 12, overflow: 'hidden', backgroundColor: C.cardAlt },
+  addOnPhoto: { position: 'absolute', right: 4, bottom: -14 },
+  soldOut: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
+  soldOutText: { fontFamily: F.bold, fontSize: 11, color: C.inkSoft, backgroundColor: C.card, paddingHorizontal: 8, paddingVertical: 3, borderRadius: R.full, overflow: 'hidden' },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 5, paddingHorizontal: 2 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.full, paddingHorizontal: 16, minHeight: 48, boxShadow: '0 8px 20px -10px rgba(0,0,0,0.35)' },
   searchPlaceholder: { flex: 1, color: C.muted, fontFamily: F.medium, fontSize: 15 },
   shelf: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: R.full },
   needTitle: { fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
@@ -779,16 +805,19 @@ const styles = StyleSheet.create({
   saveStrip: { backgroundColor: C.mintSoft, borderRadius: R.full, paddingHorizontal: 12, paddingVertical: 7, alignSelf: 'flex-start' },
   saveText: { fontFamily: F.bold, fontSize: 13, color: C.mint },
   shelfText: { fontFamily: F.bold, fontSize: 13 },
-  trust: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, paddingHorizontal: 2 },
+  trust: { gap: 8, marginTop: 10, padding: 14, borderRadius: R.lg, backgroundColor: C.mintSoft },
   trustItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  trustText: { fontFamily: F.semi, fontSize: 12, color: C.inkSoft },
-  off: { position: 'absolute', top: 6, left: 6, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.full, overflow: 'hidden' },
+  trustText: { fontFamily: F.semi, fontSize: 13, color: C.ink },
+  // A corner tag on the photo: big number, small OFF, like a price sticker.
+  off: { position: 'absolute', top: 0, left: 0, backgroundColor: C.mint, paddingHorizontal: 6, paddingTop: 3, paddingBottom: 4, borderTopLeftRadius: 12, borderBottomRightRadius: 10, alignItems: 'center' },
+  offText: { fontFamily: F.heavy, fontSize: 12, lineHeight: 13, color: '#ffffff' },
+  offSub: { fontFamily: F.heavy, fontSize: 8, lineHeight: 9, letterSpacing: 0.6, color: '#ffffff' },
   rxTag: { position: 'absolute', top: 4, right: 4, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 9.5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
-  tileName: { fontSize: 13, lineHeight: 17, fontFamily: F.bold, color: C.ink },
-  tileMeta: { color: C.muted, fontSize: 11.5, fontFamily: F.medium },
+  tileName: { fontSize: 13, lineHeight: 17, fontFamily: F.bold, color: C.ink, paddingHorizontal: 2 },
+  tileMeta: { color: C.muted, fontSize: 11.5, fontFamily: F.medium, paddingHorizontal: 2 },
   fewLeft: { fontFamily: F.bold, fontSize: 11.5, color: C.coral },
   tilePrice: { fontFamily: F.display, fontSize: 16, color: C.ink },
-  strike: { color: C.muted, textDecorationLine: 'line-through', fontFamily: F.regular, fontSize: 11 },
+  strike: { color: C.muted, textDecorationLine: 'line-through', fontFamily: F.medium, fontSize: 11.5 },
   addBtn: { borderRadius: R.full, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.brandSoft },
   addBtnText: { color: C.brandSoftInk, fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.8 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 38, borderRadius: R.full, backgroundColor: C.brand, ...depth.button },

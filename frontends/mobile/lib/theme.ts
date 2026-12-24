@@ -28,7 +28,7 @@ const BRAND: Record<'customer' | 'partner', { light: BrandFamily; dark: BrandFam
     light: {
       brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#ffe8f0', brandSoftInk: '#a80d47', tint: '200,20,90',
       glowA: '#ff8a1f', glowB: '#7c3aed',
-      ink: '#1c1230', inkSoft: '#43385a', muted: '#6a6080', faint: '#cbc3d9', border: '#ece6f4', bg: '#f7f4fb', card: '#ffffff', cardAlt: '#f2edf9', inkRgb: '28,18,48'
+      ink: '#1c1230', inkSoft: '#43385a', muted: '#6a6080', faint: '#cbc3d9', border: '#e8e8ee', bg: '#f5f5f8', card: '#ffffff', cardAlt: '#f0f0f4', inkRgb: '28,18,48'
     },
     dark: {
       brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#3b1428', brandSoftInk: '#ff9dbc', tint: '0,0,0',
@@ -198,31 +198,29 @@ export const shadow = {
 };
 
 /**
- * Depth (boxShadow, New Architecture): crisp layered shadows tinted with the
- * brand, so white cards float off the tinted page and filled buttons glow.
- * Dark mode keeps a faint rim and a deep shadow.
+ * Depth (boxShadow, New Architecture): flat, quick-commerce style. Light,
+ * neutral shadows only (no brand-tinted glows); dark mode keeps a faint rim.
  */
-const T = C.tint;
 const K = C.inkRgb;
 export const depth = {
   /** Cards and list groups. */
   card: (IS_DARK
     ? { boxShadow: '0 0 0 1px rgba(255,255,255,0.05), 0 12px 24px -12px rgba(0,0,0,0.8)' }
-    : { boxShadow: `0 1px 2px rgba(${K},0.05), 0 14px 30px -18px rgba(${T},0.30)` }) as ViewStyle,
+    : { boxShadow: `0 1px 3px rgba(${K},0.07), 0 0 0 1px rgba(${K},0.035)` }) as ViewStyle,
   /** Icon tiles (services, store icons). */
   tile: (IS_DARK
     ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 20px -10px rgba(0,0,0,0.8)' }
-    : { boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 22px -10px rgba(${T},0.50)` }) as ViewStyle,
+    : { boxShadow: `0 1px 3px rgba(${K},0.08)` }) as ViewStyle,
   /** Things that float: cart bar, brand header, search on the header, sheets. */
   raised: (IS_DARK
     ? { boxShadow: '0 16px 32px -14px rgba(0,0,0,0.85)' }
-    : { boxShadow: `0 18px 36px -16px rgba(${T},0.50), 0 4px 10px rgba(${K},0.08)` }) as ViewStyle,
-  /** Filled brand buttons: a soft coloured glow under them. */
+    : { boxShadow: `0 8px 20px -8px rgba(${K},0.22)` }) as ViewStyle,
+  /** Filled buttons: a small neutral lift. */
   button: (IS_DARK
     ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 10px 20px -10px rgba(0,0,0,0.8)' }
-    : { boxShadow: `inset 0 1px 0 rgba(255,255,255,0.25), 0 12px 22px -10px rgba(${T},0.65)` }) as ViewStyle,
+    : { boxShadow: `0 2px 6px -2px rgba(${K},0.25)` }) as ViewStyle,
   /** Pressed: the glow tightens. */
-  pressed: { boxShadow: IS_DARK ? 'inset 0 2px 6px rgba(0,0,0,0.35)' : `0 4px 10px -6px rgba(${T},0.55)` } as ViewStyle
+  pressed: { boxShadow: IS_DARK ? 'inset 0 2px 6px rgba(0,0,0,0.35)' : 'none' } as ViewStyle
 };
 
 /** Card elevation (kept under the old name so every screen picks up the new depth). */
