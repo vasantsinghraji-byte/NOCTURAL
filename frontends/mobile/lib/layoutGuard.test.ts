@@ -38,3 +38,9 @@ test('D302: the cart sheet never grows past the screen; its list shrinks and scr
   assert.match(read('lib/marketUI.tsx'), /maxHeight: height - insets\.top - 8/);
   assert.match(read('app/(tabs)/pharmacy.tsx'), /<ScrollView style=\{\{ maxHeight: 520, flexShrink: 1 \}\}/);
 });
+
+test('U05: the two partner availability switches say what each controls', () => {
+  assert.match(read('app/(partner)/staff.tsx'), /Visit-me-now requests/);
+  assert.match(read('lib/ShopOverview.tsx'), /Scheduled bookings/);
+  assert.match(read('lib/ShopOverview.tsx'), /Separate from Go online/);
+});

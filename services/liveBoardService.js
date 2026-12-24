@@ -123,7 +123,11 @@ async function alarms(now = new Date()) {
       visitId: String(v._id),
       minutes: m,
       since: v.scheduledDate,
-      detail: `${String(v.serviceType || 'Visit').replace(/_/g, ' ').toLowerCase()} on ${new Date(v.scheduledDate).toISOString().slice(0, 10)} still ${v.status.toLowerCase().replace('_', ' ')}: close it as done, no-show or cancelled`
+      detail: `${String(v.serviceType || 'Visit').replace(/_/g, ' ').toLowerCase()} on ${new Date(v.scheduledDate).toISOString().slice(0, 10)} still ${v.status.toLowerCase().replace('_', ' ')}: ${
+        v.status === 'IN_PROGRESS'
+          ? 'close it as done or cancelled (started visits are never closed automatically)'
+          : `closes automatically as a no-show on ${new Date(new Date(v.scheduledDate).getTime() + 3 * 86400000).toISOString().slice(0, 10)} unless you close it first`
+      }`
     });
   }
 

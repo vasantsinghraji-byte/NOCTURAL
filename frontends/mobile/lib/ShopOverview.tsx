@@ -82,10 +82,10 @@ export function ShopOverview() {
       {shop.status === 'APPROVED' ? (
         <View style={s.pauseRow}>
           <View style={{ flex: 1 }}>
-            <Text style={s.pauseTitle}>{shop.isPaused ? 'Not taking new bookings' : 'Taking new bookings'}</Text>
-            <Text style={s.meta}>Booked sessions stay booked either way.</Text>
+            <Text style={s.pauseTitle}>{shop.isPaused ? 'Scheduled bookings: paused' : 'Scheduled bookings: open'}</Text>
+            <Text style={s.meta}>Customers booking a date and time. Separate from Go online (visit-me-now requests). Booked sessions stay booked either way.</Text>
           </View>
-          <Switch value={!shop.isPaused} disabled={busy} onValueChange={togglePause} trackColor={{ true: C.mint, false: C.faint }} thumbColor="#ffffff" accessibilityLabel="Taking new bookings" />
+          <Switch value={!shop.isPaused} disabled={busy} onValueChange={togglePause} trackColor={{ true: C.mint, false: C.faint }} thumbColor="#ffffff" accessibilityLabel="Take new scheduled bookings" />
         </View>
       ) : null}
 

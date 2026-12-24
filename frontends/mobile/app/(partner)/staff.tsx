@@ -294,11 +294,11 @@ export default function StaffHome() {
           <View style={[styles.online, online && styles.onlineOn]}>
             <Circle size={12} color={online ? C.coral : C.onHeaderMuted} fill={online ? C.coral : 'transparent'} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.onlineTitle}>{online ? 'You’re online' : 'You’re offline'}</Text>
+              <Text style={styles.onlineTitle}>{online ? 'Visit-me-now requests: on' : 'Visit-me-now requests: off'}</Text>
               <Text style={styles.onlineSub}>
                 {online
                   ? `Getting requests nearby${lastPing ? ` · updated ${lastPing.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}`
-                  : 'Go online to get visit requests'}
+                  : 'Go online to get urgent requests near you. Needs the app open with location on.'}
               </Text>
             </View>
             {switching ? <ActivityIndicator color={C.onHeader} /> : (
@@ -306,6 +306,7 @@ export default function StaffHome() {
                 value={online}
                 disabled={!online && !!ver && !(ver.id && ver.police && ver.council)}
                 onValueChange={toggleOnline}
+                accessibilityLabel="Visit-me-now requests"
                 trackColor={{ true: C.coral, false: 'rgba(255,255,255,0.35)' }}
                 thumbColor="#ffffff"
               />

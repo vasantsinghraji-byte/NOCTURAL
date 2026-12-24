@@ -1167,12 +1167,70 @@ async function expireOldPlans(now = new Date()) {
   return expired;
 }
 
+const NO_SHOW_AFTER_DAYS = 3;
+const NEVER_STARTED = ['REQUESTED', 'ASSIGNED', 'CONFIRMED', 'EN_ROUTE'];
+const NO_SHOW_REASON = `Professional did not come (closed automatically ${NO_SHOW_AFTER_DAYS} days after the visit date)`;
+
+/**
+ * Home visits nobody started, three days after their date, are closed as "the
+ * professional didn't come" (product decision, 24 Dec 2026). Cancelled by SYSTEM,
+ * so a prepaid plan refunds the session in full (refundDue counts it as the
+ * provider's fault) and the partner earns nothing for it. IN_PROGRESS visits are
+ * never closed here: care may have happened, so the support desk's VISIT_STUCK
+ * alarm handles them. The status compare-and-set makes two sweeps safe.
+ */
+async function autoCloseNoShows(now = new Date()) {
+  const cutoff = new Date(now.getTime() - NO_SHOW_AFTER_DAYS * 86400000);
+  const due = await NurseBooking.find({ status: { $in: NEVER_STARTED }, scheduledDate: { $lt: cutoff } })
+    .select('status dispatch.status').sort({ scheduledDate: 1 }).limit(100).lean();
+  let closed = 0;
+  for (const visit of due) {
+    const matched = visit.dispatch && visit.dispatch.status === 'MATCHED';
+    const cancelled = await NurseBooking.findOneAndUpdate(
+      { _id: visit._id, status: visit.status },
+      {
+        $set: {
+          status: 'CANCELLED',
+          ...(matched ? {} : { 'dispatch.status': 'CANCELLED' }),
+          cancellation: { cancelledAt: now, cancelledBy: 'SYSTEM', reason: NO_SHOW_REASON, cancellationFee: 0 }
+        },
+        $unset: { 'dispatch.offeredTo': 1, 'dispatch.offerExpiresAt': 1, dedupeKey: 1 }
+      },
+      { returnDocument: 'after' }
+    );
+    if (!cancelled) continue; // started or cancelled meanwhile: leave it
+    closed += 1;
+    try {
+      // Carried-over dues on this visit's bill go back on the customer's balance (as for any free cancellation).
+      const carried = Number(cancelled.pricing && cancelled.pricing.previousDues) || 0;
+      if (carried > 0) await Patient.updateOne({ _id: cancelled.patient }, { $inc: { pendingDues: round2(carried) } });
+      await require('./doctorAccessService').revokeForBooking(cancelled._id, 'Visit closed: not done');
+      if (cancelled.marketplace && cancelled.marketplace.plan) await onSessionClosed(cancelled);
+      await require('./careSuppliesService').cancelSuppliesForBooking(cancelled, 'Home-care visit closed: the professional did not come');
+      const what = `${String(cancelled.serviceType || 'home').replace(/_/g, ' ').toLowerCase()} visit`;
+      const day = new Date(cancelled.scheduledDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+      const booking = lazyBooking();
+      await booking.notifyUser(cancelled.patient, 'Patient', 'Visit closed',
+        `Your ${what} on ${day} was never started, so we closed it. You won’t pay for it; if you paid ahead, that session is refunded.`, cancelled._id);
+      if (cancelled.serviceProvider) {
+        await booking.notifyUser(cancelled.serviceProvider, 'User', 'Visit closed as not done',
+          `The ${what} on ${day} was never started or marked done, so it was closed and won’t be paid. If you did visit, contact Nabz support.`, cancelled._id);
+      }
+    } catch (err) {
+      logger.error('Follow-up after auto-closing a visit failed', { bookingId: String(cancelled._id), error: err.message });
+    }
+    logger.warn('Visit auto-closed as no-show', { bookingId: String(cancelled._id), was: visit.status });
+  }
+  return closed;
+}
+
 async function sweep(now = new Date()) {
   const unpaid = await expireUnpaidPlans(now);
   const old = await expireOldPlans(now);
+  const noShows = await autoCloseNoShows(now);
   const proposals = (await PlanProposal.updateMany({ status: 'PENDING', expiresAt: { $lte: now } }, { $set: { status: 'EXPIRED' } })).modifiedCount;
   const labs = await require('./labOrderService').sweep(now);
-  return { unpaid, old, proposals, labs };
+  return { unpaid, old, noShows, proposals, labs };
 }
 
 module.exports = {
@@ -1203,5 +1261,6 @@ module.exports = {
   expireUnpaidPlans,
   expireOldPlans,
   sweep,
+  autoCloseNoShows,
   planLastDay
 };

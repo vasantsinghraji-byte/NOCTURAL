@@ -471,7 +471,7 @@ function LeaveEditor({ shop, onSaved }: { shop: MyShop; onSaved: () => void }) {
   return (
     <>
       <Card tone={shop.isPaused ? undefined : 'red'} style={{ gap: 10 }}>
-        <Text style={{ fontFamily: F.display, fontSize: 19, color: shop.isPaused ? C.ink : '#ffffff' }}>{shop.isPaused ? 'Your shop is paused' : 'Taking new bookings'}</Text>
+        <Text style={{ fontFamily: F.display, fontSize: 19, color: shop.isPaused ? C.ink : '#ffffff' }}>{shop.isPaused ? 'Scheduled bookings paused' : 'Scheduled bookings open'}</Text>
         <Meta onDark={!shop.isPaused}>{shop.isPaused ? 'Customers can’t book you right now. Booked sessions stay.' : 'Pause when you’re too busy. Booked sessions stay booked.'}</Meta>
         <Btn variant={shop.isPaused ? 'primary' : 'light'} icon={shop.isPaused ? PlayCircle : PauseCircle} label={shop.isPaused ? 'Start Taking Bookings' : 'Pause New Bookings'} onPress={pause} />
       </Card>
