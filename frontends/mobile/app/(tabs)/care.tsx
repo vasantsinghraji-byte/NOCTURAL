@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/lib/T';
 import { router, useFocusEffect } from 'expo-router';
 import { Activity, ArrowRight, CalendarHeart, FlaskConical, HeartHandshake, RotateCcw, Sparkles, Wallet, type LucideIcon } from 'lucide-react-native';
@@ -9,11 +9,13 @@ import { FamilyInvites } from '@/lib/FamilyInvites';
 import type { CarePlanView, MarketService, PlanProposalView, SpotlightAd } from '@medrush/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { WineGradient, type ArtKind } from '@/lib/CareArt';
+import { WineGradient } from '@/lib/CareArt';
+import { BentoTile } from '@/lib/BentoTile';
+import { Gradient } from '@/lib/BrandHeader';
 import { fmtDay, fmtTime, inr, problem } from '@/lib/market';
 import { Badge, Btn, Card, MkHero, Meta, Note, Screen, Section, Title, mk } from '@/lib/marketUI';
 import { PressScale, Rise, Skeleton } from '@/lib/motion';
-import { C, F, ui } from '@/lib/theme';
+import { C, F, SERVICE_GRADIENTS, ui, type ServiceGradient } from '@/lib/theme';
 
 type Home = { spotlight: SpotlightAd[]; physio: MarketService[]; homecare: MarketService[]; labs: MarketService[] };
 
@@ -25,6 +27,8 @@ export default function CareHub() {
   const [error, setError] = useState('');
   const [mine, setMine] = useState<{ plans: CarePlanView[]; proposals: PlanProposalView[]; wallet: number } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Large text: the two small tiles go in a column so labels never squeeze.
+  const stackTiles = useWindowDimensions().fontScale >= 1.3;
 
   const load = useCallback(async () => {
     setError('');
@@ -110,19 +114,25 @@ export default function CareHub() {
       ) : null}
 
       <Section>What do you need?</Section>
-      <KindCard title="Physiotherapy" text="Back, knee, sports injuries, rehab. At home or at the clinic." icon={Activity} art="physio" red onPress={() => router.push('/care/PHYSIO')} delay={80} />
-      <KindCard title="Home care" text="Attendants, elderly, baby and post-hospital care. Same person every day." icon={HeartHandshake} art="homecare" onPress={() => router.push('/care/HOMECARE')} delay={140} />
-      <KindCard title="Lab tests" text="Compare labs and prices. Sample collected at home." icon={FlaskConical} art="lab" onPress={() => router.push('/labs')} delay={200} />
+      <Rise delay={80}>
+        <View style={{ gap: 12 }}>
+          <BentoTile big icon={Activity} label="Physiotherapy" sub="Back, knee, sports injuries and rehab. At home or at the clinic." look="violet" onPress={() => router.push('/care/PHYSIO')} />
+          <View style={{ flexDirection: stackTiles ? 'column' : 'row', gap: 12 }}>
+            <BentoTile icon={HeartHandshake} label="Home care" sub={stackTiles ? 'Same person every day' : undefined} look="sunset" stack={stackTiles} onPress={() => router.push('/care/HOMECARE')} />
+            <BentoTile icon={FlaskConical} label="Lab tests" sub={stackTiles ? 'Sample collected at home' : undefined} look="teal" stack={stackTiles} onPress={() => router.push('/labs')} />
+          </View>
+        </View>
+      </Rise>
 
       {home?.spotlight?.[0] ? <Spotlight ad={home.spotlight[0]} /> : null}
 
       {error ? <Note>{error}</Note> : null}
       <Section>Popular physio services</Section>
-      <ServiceStrip items={home?.physio} onPick={(sv) => router.push({ pathname: '/care/[kind]', params: { kind: 'PHYSIO', service: sv._id } })} />
+      <ServiceStrip items={home?.physio} look="violet" icon={Activity} onPick={(sv) => router.push({ pathname: '/care/[kind]', params: { kind: 'PHYSIO', service: sv._id } })} />
       <Section>Home care</Section>
-      <ServiceStrip items={home?.homecare} onPick={(sv) => router.push({ pathname: '/care/[kind]', params: { kind: 'HOMECARE', service: sv._id } })} />
+      <ServiceStrip items={home?.homecare} look="sunset" icon={HeartHandshake} onPick={(sv) => router.push({ pathname: '/care/[kind]', params: { kind: 'HOMECARE', service: sv._id } })} />
       <Section>Lab tests and checkups</Section>
-      <ServiceStrip items={home?.labs} lab onPick={(sv) => router.push({ pathname: '/labs', params: { test: sv._id } })} />
+      <ServiceStrip items={home?.labs} lab look="teal" icon={FlaskConical} onPick={(sv) => router.push({ pathname: '/labs', params: { test: sv._id } })} />
 
       <Card style={{ gap: 14, marginTop: 6 }}>
         <Title size={19}>How booking works</Title>
@@ -133,7 +143,7 @@ export default function CareHub() {
           ['Pay your way', 'Pay after each visit, or pay for the plan upfront and save more.']
         ].map(([t, d], i) => (
           <View key={t} style={{ flexDirection: 'row', gap: 12 }}>
-            <View style={[s.dot, i === 0 && { backgroundColor: C.brand }]}><Text style={{ color: i === 0 ? '#ffffff' : C.brandDark, fontFamily: F.heavy, fontSize: 13 }}>{i + 1}</Text></View>
+            <View style={s.dot}><Gradient from={C.brandLight} to={C.brandDark} radius={14} /><Text style={{ color: '#ffffff', fontFamily: F.heavy, fontSize: 13 }}>{i + 1}</Text></View>
             <View style={{ flex: 1 }}><Text style={{ fontFamily: F.bold, fontSize: 14, color: C.ink }}>{t}</Text><Meta>{d}</Meta></View>
           </View>
         ))}
@@ -149,23 +159,8 @@ export default function CareHub() {
   );
 }
 
-function KindCard({ title, text, icon: Icon, art, red, onPress, delay }: { title: string; text: string; icon: LucideIcon; art: ArtKind; red?: boolean; onPress: () => void; delay: number }) {
-  return (
-    <Rise delay={delay}>
-      <PressScale onPress={onPress} style={[ui.card, { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 10 }]} accessibilityRole="button" accessibilityLabel={title}>
-        {red ? <WineGradient radius={24} /> : null}
-        <View style={{ flex: 1 }}>
-          <View style={[mk.tile, red && { backgroundColor: C.card }, { marginBottom: 10 }]}><Icon size={22} color={C.brand} /></View>
-          <Text style={[s.kindTitle, red && { color: C.onNight }]}>{title}</Text>
-          <Meta onDark={red} style={{ marginTop: 4 }}>{text}</Meta>
-        </View>
-        <View style={s.arrowBtn}><ArrowRight size={18} color={C.brand} /></View>
-      </PressScale>
-    </Rise>
-  );
-}
-
-function ServiceStrip({ items, lab, onPick }: { items?: MarketService[]; lab?: boolean; onPick: (s: MarketService) => void }) {
+function ServiceStrip({ items, lab, look, icon: Icon, onPick }: { items?: MarketService[]; lab?: boolean; look: ServiceGradient; icon: LucideIcon; onPick: (s: MarketService) => void }) {
+  const g = SERVICE_GRADIENTS[look];
   if (!items) return <View style={{ flexDirection: 'row', gap: 10 }}>{[0, 1].map((i) => <Skeleton key={i} height={96} width="48%" radius={22} />)}</View>;
   if (!items.length) return <Note tone="neutral">Coming to your area soon.</Note>;
   // A two-column grid on the page itself (a sideways strip clipped the cards' shadows).
@@ -177,6 +172,7 @@ function ServiceStrip({ items, lab, onPick }: { items?: MarketService[]; lab?: b
         <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
           {row.map((sv) => (
             <PressScale key={sv._id} onPress={() => onPick(sv)} style={[ui.card, { flex: 1, padding: 14, gap: 6 }]} accessibilityRole="button" accessibilityLabel={sv.displayName}>
+              <View style={s.chip}><Gradient from={g.from} to={g.to} radius={12} /><Icon size={17} color="#ffffff" strokeWidth={2.2} /></View>
               <Text style={{ fontFamily: F.bold, fontSize: 14, lineHeight: 19, color: C.ink }} numberOfLines={3}>{sv.displayName}</Text>
               <Meta>{sv.providers ? `${sv.providers} ${lab ? 'lab' : 'provider'}${sv.providers === 1 ? '' : 's'}` : 'Coming soon'}</Meta>
               {sv.fromPrice != null ? <Text style={[mk.price, { marginTop: 'auto' }]}><Text style={{ fontFamily: F.medium, fontSize: 12, color: C.muted }}>from </Text>{inr(sv.fromPrice)}</Text> : null}
@@ -217,6 +213,6 @@ function Spotlight({ ad }: { ad: SpotlightAd }) {
 const s = StyleSheet.create({
   onRedTitle: { fontFamily: F.display, fontSize: 17, color: C.onNight },
   arrowBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.nightAlt, alignItems: 'center', justifyContent: 'center' },
-  kindTitle: { fontFamily: F.display, fontSize: 19, color: C.ink, letterSpacing: -0.3 },
-  dot: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' }
+  chip: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 2 },
+  dot: { width: 28, height: 28, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }
 });

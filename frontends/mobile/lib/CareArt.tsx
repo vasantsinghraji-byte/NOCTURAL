@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { C } from './theme';
+import { Gradient } from './BrandHeader';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /**
@@ -298,5 +299,6 @@ function Gradients() {
  * (theme C.night), so highlighted cards match the rest of the app.
  */
 export function WineGradient({ radius = 16 }: { radius?: number }) {
-  return <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: C.night }]} pointerEvents="none" />;
+  // A soft brand wash (light tint to a deeper tint): dark ink text stays readable on it.
+  return <Gradient from={C.night} to={C.nightAlt} radius={radius} />;
 }

@@ -21,10 +21,11 @@ import { IconTile, serviceIcon } from '@/lib/icons';
 import { inr as money } from '@/lib/market';
 import { BottomSheet } from '@/lib/marketUI';
 import { PressScale, Rise, Skeleton } from '@/lib/motion';
-import { C, F, IS_DARK, OFFER_GRADIENTS, R, SERVICE_GRADIENTS, depth, ui, type ServiceGradient } from '@/lib/theme';
-import { BrandHeader, Gradient, Scrim } from '@/lib/BrandHeader';
+import { C, F, OFFER_GRADIENTS, R, depth, ui } from '@/lib/theme';
+import { BrandHeader, Gradient } from '@/lib/BrandHeader';
 import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
 import { EmbossTile } from '@/lib/Skeuo';
+import { BentoTile } from '@/lib/BentoTile';
 import { appAlert } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
 import { EasyHome } from '@/lib/EasyHome';
@@ -510,32 +511,6 @@ function ProdCard({ name, form, pack, image, price, mrp, onAdd }: { name: string
   );
 }
 
-/**
- * A service card in the Home bento grid: a vivid gradient with a glass icon
- * chip, a big faint icon as artwork and a white label on a soft scrim. `big`
- * is the wide Pharmacy card; `stack` lays the small ones out full width.
- */
-function BentoTile({ icon: Icon, label, sub, badge, look, big, stack, onPress }: {
-  icon: LucideIcon; label: string; sub?: string; badge?: string; look: ServiceGradient; big?: boolean; stack?: boolean; onPress: () => void;
-}) {
-  const g = SERVICE_GRADIENTS[look];
-  const glow = IS_DARK ? '0 12px 24px -12px rgba(0,0,0,0.8)' : `0 16px 28px -14px ${g.to}`;
-  return (
-    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={[label, sub, badge].filter(Boolean).join(', ')}
-      style={[styles.bentoTile, big ? styles.bentoBig : stack ? styles.bentoStacked : styles.bentoSmall, { boxShadow: glow }]}>
-      <Gradient from={g.from} to={g.to} radius={R.xl} />
-      <Scrim radius={R.xl} />
-      <View style={styles.bentoArt} pointerEvents="none"><Icon size={big ? 128 : 88} color="#ffffff" strokeWidth={1.2} /></View>
-      <View style={[styles.bentoIcon, big && styles.bentoIconBig]}><Icon size={big ? 26 : 22} color="#ffffff" strokeWidth={2.2} /></View>
-      {badge ? <View style={styles.bentoBadge}><Text style={styles.bentoBadgeText}>{badge}</Text></View> : null}
-      <View style={{ marginTop: 'auto' }}>
-        <Text style={[styles.bentoLabel, big && styles.bentoLabelBig]} maxFontSizeMultiplier={1.5}>{label}</Text>
-        {sub ? <Text style={styles.bentoSub} maxFontSizeMultiplier={1.5}>{sub}</Text> : null}
-      </View>
-    </PressScale>
-  );
-}
-
 function WhenOption({ icon: Icon, title, sub, onPress, disabled }: { icon: LucideIcon; title: string; sub: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} accessibilityLabel={`${title}. ${sub}`}
@@ -564,18 +539,6 @@ const styles = StyleSheet.create({
   chipTextOn: { color: C.brand },
   bento: { gap: 12 },
   bentoRow: { flexDirection: 'row', gap: 12 },
-  bentoTile: { borderRadius: R.xl, padding: 14, gap: 10, overflow: 'hidden', backgroundColor: C.brand },
-  bentoBig: { minHeight: 136, paddingRight: 22 },
-  bentoSmall: { flex: 1, minHeight: 142 },
-  bentoStacked: { minHeight: 96 },
-  bentoArt: { position: 'absolute', right: -20, bottom: -24, opacity: 0.2, transform: [{ rotate: '-14deg' }] },
-  bentoIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.38)' },
-  bentoIconBig: { width: 52, height: 52, borderRadius: 18 },
-  bentoBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: C.coral, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  bentoBadgeText: { fontFamily: F.heavy, fontSize: 11, letterSpacing: 0.4, color: C.wine2 },
-  bentoLabel: { fontFamily: F.display, fontSize: 16, lineHeight: 20, color: '#ffffff', letterSpacing: -0.2 },
-  bentoLabelBig: { fontSize: 25, lineHeight: 29, letterSpacing: -0.6 },
-  bentoSub: { fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.94)', marginTop: 3, maxWidth: '78%' },
   prod: { width: 132, backgroundColor: C.card, borderRadius: R.lg, padding: 8, ...depth.card },
   prodImg: { height: 84, borderRadius: R.md, overflow: 'hidden' },
   prodOff: { position: 'absolute', top: 6, left: 6, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.full, overflow: 'hidden' },
