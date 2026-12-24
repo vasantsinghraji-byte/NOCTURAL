@@ -1,40 +1,88 @@
 /**
- * Keeps the medicine cart when Android closes the app (lib/cart.tsx saves it,
- * encrypted on the phone). Only for the same account, and only for a day:
- * another person signing in on the phone never sees it, and an old basket
+ * Keeps the medicine carts when Android closes the app (lib/cart.tsx saves them,
+ * encrypted on the phone). One cart per pharmacy, so switching stores never
+ * loses one. Only for the same account, and each store's cart only for a day:
+ * another person signing in on the phone never sees them, and an old basket
  * isn't sprung on anyone. Anything that doesn't look right is dropped.
  */
 
-export const CART_KEY = 'nabz.cart.v1';
+export const CART_KEY = 'nabz.cart.v1'; // key kept from the one-cart version; the saved value says v: 2
 export const CART_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const MAX_STORES = 5;
 const MAX_LINES = 50;
 const MAX_QTY = 20;
 const ID = /^[a-f0-9]{24}$/;
 
-export interface SavedCart { owner: string; storeId: string; cart: Record<string, number>; at: number }
+type Lines = Record<string, number>;
+/** Each store's lines and when they last changed. */
+export type StoreCarts = Record<string, { cart: Lines; at: number }>;
 
-/** Who the cart belongs to (signed out = nobody, nothing is saved). */
+/** Who the carts belong to (signed out = nobody, nothing is saved). */
 export const cartOwner = (session: { kind: string; email: string } | null | undefined): string | null =>
   session && session.kind === 'patient' && session.email ? `patient:${session.email.trim().toLowerCase()}` : null;
 
-/** Text to save, or null when there is nothing worth keeping. */
-export function encodeCart(owner: string | null, storeId: string | null, cart: Record<string, number>, now: number): string | null {
-  if (!owner || !storeId || !Object.keys(cart).length) return null;
-  return JSON.stringify({ owner, storeId, cart, at: now } satisfies SavedCart);
+/**
+ * Set one store's lines. An empty cart removes that store. Past MAX_STORES the
+ * store changed longest ago goes (never the one being set).
+ */
+export function putStoreCart(carts: StoreCarts, storeId: string, lines: Lines, now: number): StoreCarts {
+  const next = { ...carts };
+  if (!Object.keys(lines).length) {
+    if (!(storeId in next)) return carts;
+    delete next[storeId];
+    return next;
+  }
+  next[storeId] = { cart: lines, at: now };
+  const others = Object.keys(next).filter((id) => id !== storeId).sort((a, b) => next[a].at - next[b].at);
+  while (others.length >= MAX_STORES) delete next[others.shift() as string];
+  return next;
 }
 
-/** The saved cart, if it belongs to this account, is recent and is well formed. */
-export function decodeCart(raw: string | null | undefined, owner: string | null, now: number): { storeId: string; cart: Record<string, number> } | null {
-  if (!raw || !owner) return null;
-  let v: Partial<SavedCart>;
-  try { v = JSON.parse(raw); } catch { return null; }
-  if (!v || v.owner !== owner || typeof v.storeId !== 'string' || !ID.test(v.storeId)) return null;
-  if (typeof v.at !== 'number' || now - v.at > CART_MAX_AGE_MS || v.at > now + 60 * 1000) return null;
-  const cart: Record<string, number> = {};
-  for (const [id, qty] of Object.entries(v.cart || {}).slice(0, MAX_LINES)) {
-    if (ID.test(id) && Number.isInteger(qty) && qty >= 1) cart[id] = Math.min(MAX_QTY, qty);
+/** Units per store, for the store chips and the note about other carts. */
+export function storeCounts(carts: StoreCarts): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, c] of Object.entries(carts)) out[id] = Object.values(c.cart).reduce((a, b) => a + b, 0);
+  return out;
+}
+
+/** Text to save, or null when there is nothing worth keeping. */
+export function encodeCarts(owner: string | null, active: string | null, carts: StoreCarts): string | null {
+  if (!owner || !Object.keys(carts).length) return null;
+  return JSON.stringify({ v: 2, owner, active: active && carts[active] ? active : null, carts });
+}
+
+function cleanLines(raw: unknown): Lines {
+  const cart: Lines = {};
+  const entries = Object.entries((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>).slice(0, MAX_LINES);
+  for (const [id, qty] of entries) {
+    if (ID.test(id) && typeof qty === 'number' && Number.isInteger(qty) && qty >= 1) cart[id] = Math.min(MAX_QTY, qty);
   }
-  return Object.keys(cart).length ? { storeId: v.storeId, cart } : null;
+  return cart;
+}
+
+/**
+ * The saved carts, if they belong to this account; each store's cart only if
+ * recent and well formed. Reads the old one-cart format too.
+ */
+export function decodeCarts(raw: string | null | undefined, owner: string | null, now: number): { active: string | null; carts: StoreCarts } | null {
+  if (!raw || !owner) return null;
+  let v: any;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (!v || typeof v !== 'object' || v.owner !== owner) return null;
+  const entries: Array<[unknown, any]> = v.v === 2
+    ? Object.entries(v.carts && typeof v.carts === 'object' ? v.carts : {})
+    : [[v.storeId, { cart: v.cart, at: v.at }]]; // the one-cart format
+  const carts: StoreCarts = {};
+  for (const [id, entry] of entries.slice(0, MAX_STORES)) {
+    if (typeof id !== 'string' || !ID.test(id) || !entry) continue;
+    const at = entry.at;
+    if (typeof at !== 'number' || now - at > CART_MAX_AGE_MS || at > now + 60 * 1000) continue;
+    const cart = cleanLines(entry.cart);
+    if (Object.keys(cart).length) carts[id] = { cart, at };
+  }
+  if (!Object.keys(carts).length) return null;
+  const wanted = v.v === 2 ? v.active : v.storeId;
+  return { active: typeof wanted === 'string' && carts[wanted] ? wanted : null, carts };
 }
 
 /** Drop lines the store no longer lists (they can't be ordered or shown). */

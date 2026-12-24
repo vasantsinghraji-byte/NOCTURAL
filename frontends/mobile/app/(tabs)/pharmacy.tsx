@@ -24,7 +24,7 @@ import { CouponField, type AppliedCoupon } from '@/lib/CouponField';
 import { ART_TONES, C, F, R, artTone, depth } from '@/lib/theme';
 import { BrandHeader } from '@/lib/BrandHeader';
 import { Gloss } from '@/lib/Skeuo';
-import { BottomSheet } from '@/lib/marketUI';
+import { BottomSheet, Btn } from '@/lib/marketUI';
 import { inr, problem, fewLeft } from '@/lib/market';
 import { appAlert } from '@/lib/dialog';
 import { PaymentSheet } from '@/lib/paymentSheet';
@@ -74,7 +74,7 @@ export default function Pharmacy() {
   const [active, setActive] = useState<PharmacyVendor | null>(null);
   const [items, setItems] = useState<StorefrontItem[]>([]);
   // The cart is shared with the search and product screens (lib/cart.tsx).
-  const { cart, setCart, add, remove, selectStore, storeId: cartStore } = useCart();
+  const { cart, setCart, add, remove, selectStore, storeId: cartStore, counts: cartCounts } = useCart();
   // Latest value for the slow first load below (a saved cart can arrive meanwhile).
   const cartStoreRef = useRef(cartStore);
   cartStoreRef.current = cartStore;
@@ -142,14 +142,13 @@ export default function Pharmacy() {
     setActive(v);
     setShelf(null);
     setItems([]);
-    // Only a cart already for this store is checked against its stock (another store's cart is emptied).
-    const ownCart = cartStoreRef.current === v._id;
-    selectStore(v._id); // a different store empties the cart (orders are per store)
+    selectStore(v._id); // each store keeps its own cart (lib/cart.tsx)
     try {
       const res = await api.getVendorStorefront(v._id);
       setItems(res.items);
-      // A kept cart may hold medicines that sold out or are no longer listed.
-      if (ownCart) fitCart(res.items);
+      if (res.vendor && !v.address) setActive((a) => (a && a._id === v._id ? { ...res.vendor, ...a, name: res.vendor.name || a.name } : a));
+      // This store's kept cart may hold medicines that sold out or are no longer listed.
+      fitCart(res.items);
     } catch (e) {
       setError(describeNetworkError(e));
     }
@@ -269,6 +268,10 @@ export default function Pharmacy() {
   const shown = useMemo(() => items.filter((it) => !shelf || (it.medicine.category || 'OTHER') === shelf), [items, shelf]);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const cartItems = items.filter((it) => cart[it.medicine._id]);
+  // Carts kept at other pharmacies (each store has its own; this order is only for the open one).
+  const otherCarts = Object.entries(cartCounts)
+    .filter(([id]) => id !== active?._id)
+    .map(([id, units]) => ({ id, units, name: vendors.find((v) => v._id === id)?.name || 'Another pharmacy' }));
   const cartTotal = cartItems.reduce((sum, it) => sum + it.sellingPrice * cart[it.medicine._id], 0);
   const needsRx = cartItems.some((it) => it.medicine.requiresPrescription);
   const subtotal = Math.round(cartTotal * 100) / 100;
@@ -299,6 +302,14 @@ export default function Pharmacy() {
     return () => { live = false; clearTimeout(tm); };
   }, [active, isPatient, subtotal, coords]);
   useEffect(() => { if (cartCount === 0) setCartOpen(false); }, [cartCount]);
+
+  // Search, a product page or Home may open another store's cart: show that store here too.
+  useEffect(() => {
+    if (!cartStore || !active || cartStore === active._id) return;
+    // Not in the nearby list (opened from Home or a link): the storefront fills in its name.
+    selectVendor(vendors.find((x) => x._id === cartStore) || ({ _id: cartStore, name: 'Pharmacy' } as PharmacyVendor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartStore]);
 
   async function attachPrescription() {
     const up = await pickAndUploadPrescription();
@@ -446,6 +457,11 @@ export default function Pharmacy() {
             style={[styles.chip, active?._id === v._id && styles.chipActive]}>
             <Text style={[styles.chipText, active?._id === v._id && styles.chipTextActive]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{v.name}</Text>
             {typeof v.distanceKm === 'number' ? <Text style={[styles.chipMeta, active?._id === v._id && styles.chipTextActive]}>{v.distanceKm.toFixed(1)} km</Text> : null}
+            {cartCounts[v._id] && active?._id !== v._id ? (
+              <View style={styles.chipCart} accessibilityLabel={`${cartCounts[v._id]} in your cart at this pharmacy`}>
+                <Text style={styles.chipCartText} maxFontSizeMultiplier={1.3}>{cartCounts[v._id]}</Text>
+              </View>
+            ) : null}
           </Pressable>
         ))}
       </ScrollView>
@@ -549,6 +565,12 @@ export default function Pharmacy() {
 
       <BottomSheet visible={cartOpen} onClose={() => setCartOpen(false)} title={active ? `Your cart · ${active.name}` : 'Your cart'}>
         <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+          {otherCarts.map((o) => (
+            <View key={o.id} style={styles.otherCarts}>
+              <Text style={styles.otherCartsText}>You also have {o.units} {o.units === 1 ? 'item' : 'items'} at {o.name}. It stays in its own cart.</Text>
+              <Btn small variant="ghost" label="Open" onPress={() => { setCartOpen(false); switchTo(o.id, o.name); }} />
+            </View>
+          ))}
           <View style={styles.group}>
             {cartItems.map((it) => (
               <View key={it.inventoryId} style={styles.line}>
@@ -698,6 +720,10 @@ const styles = StyleSheet.create({
   chipText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 20, flexShrink: 1 },
   chipMeta: { color: C.muted, fontFamily: F.medium, fontSize: 12 },
   chipTextActive: { color: C.brand },
+  chipCart: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: R.full, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' },
+  chipCartText: { color: '#ffffff', fontFamily: F.bold, fontSize: 12 },
+  otherCarts: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: R.md, backgroundColor: C.brandSoft },
+  otherCartsText: { flex: 1, color: C.ink, fontFamily: F.medium, fontSize: 13, lineHeight: 18 },
   muted: { color: C.muted, fontSize: 13, fontFamily: F.medium },
   error: { backgroundColor: C.roseSoft, color: C.roseInk, padding: 10, marginHorizontal: 16, marginTop: 10, borderRadius: R.md, fontFamily: F.semi },
   tile: { flexGrow: 1, flexBasis: 0, maxWidth: '32.4%', minHeight: 232, backgroundColor: C.card, borderRadius: R.lg, padding: 8, gap: 3, ...depth.card },
