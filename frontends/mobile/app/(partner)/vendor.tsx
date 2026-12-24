@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { OrderPrescription } from '@/lib/PrescriptionView';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PharmacyOrder, PharmacyRejectionReason } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { C, F } from '@/lib/theme';
+import { BrandHeader } from '@/lib/BrandHeader';
 import { notifyLocal, registerForServerPush, requestNotificationPermission } from '@/lib/notifications';
 import { appAlert, appPrompt } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
@@ -98,7 +98,6 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 /** Orders tab of a pharmacy store: new orders ring in, then accept, pack and hand over. */
 export default function VendorOrders() {
   const { session } = useAuth();
-  const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const [orders, setOrders] = useState<PharmacyOrder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -241,13 +240,13 @@ export default function VendorOrders() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.head, { paddingTop: insets.top + 10 }]}>
+      <BrandHeader style={styles.head}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={styles.title}>Orders</Text>
-          <MessagesIcon />
+          <MessagesIcon color={C.onHeader} />
         </View>
         <Text style={styles.headSub}>{orders.filter((o) => o.status === 'PLACED').length} new · {orders.filter((o) => ['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'].includes(o.status)).length} in progress</Text>
-      </View>
+      </BrandHeader>
       <View style={styles.banner}>
         <Text style={styles.bannerText}>{pushInfo}</Text>
         <Pressable hitSlop={10} onPress={() => notifyLocal('Test alert', 'If you can see and hear this, order alerts work on this phone.')} accessibilityRole="button">
@@ -401,9 +400,9 @@ export default function VendorOrders() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  head: { paddingHorizontal: 16, paddingBottom: 8, gap: 2 },
-  title: { fontFamily: F.display, fontSize: 28, color: C.ink },
-  headSub: { fontFamily: F.semi, fontSize: 14, color: C.muted },
+  head: { paddingHorizontal: 18, paddingBottom: 20, gap: 2 },
+  title: { fontFamily: F.displayHeavy, fontSize: 32, color: C.onHeader, letterSpacing: -0.9 },
+  headSub: { fontFamily: F.semi, fontSize: 14, color: C.onHeaderMuted },
   banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginHorizontal: 12, padding: 12, borderRadius: 14, backgroundColor: C.brandSoft },
   bannerText: { flex: 1, color: C.brandDark, fontSize: 13, fontFamily: F.medium },
   link: { color: C.brand, fontFamily: F.bold },

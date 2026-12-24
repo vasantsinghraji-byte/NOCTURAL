@@ -5,7 +5,7 @@ import { WifiOff } from 'lucide-react-native';
 import { connection } from '@medrush/shared';
 import { Text } from '@/lib/T';
 import { api } from './api';
-import { F, R } from './theme';
+import { C, F, R } from './theme';
 
 /**
  * Wraps every screen. While the app can't reach Nabz (no internet or the
@@ -50,7 +50,7 @@ export function OfflineArea({ children }: { children: ReactNode }) {
   );
 }
 
-const INK = '#2a2523';
+const INK = C.wine2;
 const AMBER = '#f5b94a';
 
 const s = StyleSheet.create({

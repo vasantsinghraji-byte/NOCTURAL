@@ -12,7 +12,7 @@ import { useTabBarSpace } from './PillTabBar';
 import { dayShort, fmtTime, fromSaved, inr, usableAddresses, type VisitPlace } from './market';
 import { C, F, IS_DARK, R, depth, ui } from './theme';
 import { Gloss } from './Skeuo';
-import { BrandGradient, BrandHeader, LightStatusBar } from './BrandHeader';
+import { BrandGradient, BrandHeader, Gradient, LightStatusBar } from './BrandHeader';
 import { NabzMark } from './Brand';
 
 /**
@@ -89,7 +89,7 @@ export function MkHero({ title, accent, subtitle, art = 'heart', children, eyebr
   if (top) return <View style={{ marginTop: -(insets.top + 12) }}><BrandHeader bleed={16} style={{ paddingHorizontal: 20, paddingBottom: 22 }}>{body}</BrandHeader></View>;
   return (
     <View style={[s.hero, depth.raised]}>
-      <BrandGradient radius={22} />
+      <BrandGradient radius={R.xl} />
       {body}
     </View>
   );
@@ -119,12 +119,13 @@ export function Btn({ label, onPress, variant = 'primary', small, disabled, load
         backgroundColor: l.bg, borderRadius: 999, paddingVertical: small ? 11 : 16, paddingHorizontal: small ? 16 : 22, minHeight: small ? 44 : 52,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: off ? 0.55 : 1,
         borderWidth: l.border ? 1.5 : 0, borderColor: l.border
-      }, variant === 'primary' && !off ? ui.btn : null, variant === 'primary' ? { paddingVertical: small ? 11 : 16, paddingHorizontal: small ? 16 : 22 } : null,
-      variant === 'light' || variant === 'ghost' ? depth.card : null, style]}
+      }, variant === 'primary' && !off ? [ui.btn, { borderRadius: 999, overflow: 'hidden' as const }] : null, variant === 'primary' ? { paddingVertical: small ? 11 : 16, paddingHorizontal: small ? 16 : 22 } : null,
+      variant === 'light' ? depth.card : null, style]}
     >
-      {variant === 'primary' && !off ? <Gloss radius={R.md} /> : null}
+      {variant === 'primary' && !off ? <Gradient from={C.brandLight} to={C.brandDark} radius={999} /> : null}
+      {variant === 'primary' && !off ? <Gloss radius={999} strength={0.6} /> : null}
       {loading ? <ActivityIndicator size="small" color={l.fg} /> : Icon ? <Icon size={small ? 15 : 17} color={l.fg} /> : null}
-      <Text style={{ color: l.fg, fontFamily: F.heavy, fontSize: small ? 14 : 16 }} numberOfLines={1}>{label}</Text>
+      <Text style={{ color: l.fg, fontFamily: F.display, fontSize: small ? 14 : 16, letterSpacing: 0.1 }} numberOfLines={1}>{label}</Text>
     </PressScale>
   );
 }
@@ -183,8 +184,8 @@ export function Badge({ label, tone = 'neutral', icon: Icon }: { label: string; 
 export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress?: () => void }) {
   return (
     <PressScale onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
-      style={[{ paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? C.brandSoft : C.card, borderWidth: 1.5, borderColor: on ? C.brand : C.border }, on ? null : depth.card]}>
-      <Text style={{ color: on ? C.brand : C.inkSoft, fontFamily: F.bold, fontSize: 14 }}>{label}</Text>
+      style={[{ paddingHorizontal: 18, minHeight: 44, justifyContent: 'center', borderRadius: 999, backgroundColor: on ? C.brand : C.card, borderWidth: 1.5, borderColor: on ? C.brand : C.border }, on ? depth.button : null]}>
+      <Text style={{ color: on ? '#ffffff' : C.inkSoft, fontFamily: F.bold, fontSize: 14 }}>{label}</Text>
     </PressScale>
   );
 }
@@ -202,8 +203,8 @@ export function Seg<T extends string>({ options, value, onChange, disabled }: { 
         return (
           <Pressable key={o.value} onPress={() => !disabled && onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on, disabled }}
             style={[s.segBtn, on && s.segOn]}>
-            {Icon ? <Icon size={14} color={on ? C.brand : C.inkSoft} /> : null}
-            <Text style={{ color: on ? C.brand : C.inkSoft, fontFamily: F.bold, fontSize: 14 }} numberOfLines={1}>{o.label}</Text>
+            {Icon ? <Icon size={14} color={on ? '#ffffff' : C.inkSoft} /> : null}
+            <Text style={{ color: on ? '#ffffff' : C.inkSoft, fontFamily: F.bold, fontSize: 14 }} numberOfLines={1}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -241,10 +242,10 @@ export function DateStrip({ days, value, onChange, openLabel }: { days: SlotDay[
         return (
           <PressScale key={d.date} onPress={() => free && onChange(d.date)} disabled={!free} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !free }}
             accessibilityLabel={`${dayShort(d.date)} ${Number(d.date.slice(8))}, ${free ? `${free} free` : 'full'}`}
-            style={[s.date, on && { backgroundColor: C.night, borderColor: C.brand }, !free && { opacity: 0.45 }]}>
-            <Text style={[s.dateDay, on && { color: C.brand }]}>{dayShort(d.date)}</Text>
-            <Text style={[s.dateNum, on && { color: C.brand }]}>{Number(d.date.slice(8))}</Text>
-            <Text style={[s.dateFree, on && { color: C.brand }]}>{free ? (openLabel ? openLabel(free) : `${free} free`) : 'Full'}</Text>
+            style={[s.date, on && { backgroundColor: C.brand, borderColor: C.brand, ...depth.button }, !free && { opacity: 0.45 }]}>
+            <Text style={[s.dateDay, on && { color: '#ffffff' }]}>{dayShort(d.date)}</Text>
+            <Text style={[s.dateNum, on && { color: '#ffffff' }]}>{Number(d.date.slice(8))}</Text>
+            <Text style={[s.dateFree, on && { color: '#ffffff' }]}>{free ? (openLabel ? openLabel(free) : `${free} free`) : 'Full'}</Text>
           </PressScale>
         );
       })}
@@ -259,8 +260,8 @@ export function TimeGrid({ times, value, onChange }: { times: string[]; value: s
         const on = t === value;
         return (
           <PressScale key={t} onPress={() => onChange(t)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={[s.slot, on && { backgroundColor: C.night, borderColor: C.brand }]}>
-            <Text style={{ color: on ? C.brand : C.ink, fontFamily: F.bold, fontSize: 14 }}>{fmtTime(t)}</Text>
+            style={[s.slot, on && { backgroundColor: C.brand, borderColor: C.brand, ...depth.button }]}>
+            <Text style={{ color: on ? '#ffffff' : C.ink, fontFamily: F.bold, fontSize: 14 }}>{fmtTime(t)}</Text>
           </PressScale>
         );
       })}
@@ -399,7 +400,7 @@ export function BottomSheet({ visible, onClose, title, children }: { visible: bo
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={onClose} accessibilityLabel="Close" />
       {/* Never taller than the screen (large text): a ScrollView child with flexShrink scrolls, the rest stays visible. */}
-      <Animated.View onLayout={drag.onLayout} style={[{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12, maxHeight: height - insets.top - 8 }, drag.style]}>
+      <Animated.View onLayout={drag.onLayout} style={[{ backgroundColor: C.bg, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12, maxHeight: height - insets.top - 8 }, drag.style]}>
         <SheetHandle drag={drag}><Title size={20}>{title}</Title></SheetHandle>
         {children}
       </Animated.View>
@@ -417,16 +418,16 @@ export const mk = StyleSheet.create({
 const s = StyleSheet.create({
   topWrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: C.brand },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' },
-  topTitle: { flex: 1, textAlign: 'center', fontFamily: F.display, fontSize: 18, color: C.onHeader },
+  topTitle: { flex: 1, textAlign: 'center', fontFamily: F.display, fontSize: 19, letterSpacing: -0.3, color: C.onHeader },
   glassBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: 22, padding: 20, overflow: 'hidden', backgroundColor: C.brand },
+  hero: { borderRadius: R.xl, padding: 20, overflow: 'hidden', backgroundColor: C.brand },
   eyebrow: { alignSelf: 'flex-start', color: C.onHeaderMuted, fontFamily: F.bold, fontSize: 12, letterSpacing: 1, marginBottom: 6 },
-  heroTitle: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 26, lineHeight: 31, letterSpacing: -0.6 },
+  heroTitle: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 28, lineHeight: 33, letterSpacing: -0.8 },
   heroSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13, lineHeight: 19, marginTop: 6 },
   heroMark: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
   seg: { flexDirection: 'row', backgroundColor: C.cardAlt, borderRadius: 999, padding: 4, gap: 4 },
   segBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 10, borderRadius: 999, minHeight: 48 },
-  segOn: { backgroundColor: C.card, borderWidth: 1, borderColor: C.brand },
+  segOn: { backgroundColor: C.brand, ...depth.button },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.cardAlt, borderRadius: 999, padding: 4, alignSelf: 'flex-start', height: 52 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   stepValue: { minWidth: 44, textAlign: 'center', fontFamily: F.display, fontSize: 22, color: C.ink },
@@ -441,7 +442,7 @@ const s = StyleSheet.create({
   billLabel: { flex: 1, fontFamily: F.medium, fontSize: 15, color: C.inkSoft },
   billAmt: { fontFamily: F.bold, fontSize: 15, color: C.ink },
   tile: { width: 40, height: 40, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10 },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet, padding: 20, gap: 10 },
   grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.faint, marginBottom: 6 },
-  addrRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.border }
+  addrRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: R.lg, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.border }
 });

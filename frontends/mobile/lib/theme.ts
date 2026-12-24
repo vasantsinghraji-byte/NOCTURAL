@@ -2,65 +2,92 @@ import { Appearance, StyleSheet, type ViewStyle } from 'react-native';
 import { IS_PARTNER_APP } from './variant';
 
 /**
- * Nabz design tokens, taken from the logo (docs/design/brand-ui): raspberry
- * for the brand header, primary buttons, ADD and the active state; the coral
- * pulse dot for "live" and delivery-time badges; warm ink for text; green
- * only for savings; Plus gold only for Nabz Plus. The Partner app swaps the
- * brand family for the Partner icon's green, so the two apps never look alike.
- * Soft "clay" depth: cards and tiles lift off a warm neutral page, filled
- * buttons have a highlight on top and a darker lip below.
- * Outfit for headings, Manrope for everything else (embedded, see
- * app/_layout.tsx). Follows the phone's light/dark setting at launch.
- * Mirrors frontends/web/app/globals.css.
+ * Nabz design tokens (2026-12 "bold & vibrant" redesign). Each app has its own
+ * family: Nabz is a vivid pulse pink on deep plum ink with sunset-orange and
+ * violet glows; Nabz Partner is a rich emerald on deep green ink with sky and
+ * lime accents, so the two apps never look alike. Surfaces are crisp white
+ * cards with soft coloured shadows on a tinted page; headers are layered
+ * "mesh" gradients with a heartbeat line (nabz = pulse). The orange pulse
+ * colour is for live and delivery-time badges (ink text on it); green only
+ * for savings; gold only for Nabz Plus. Outfit for headings, Manrope for
+ * everything else (embedded, see app/_layout.tsx). Follows the phone's
+ * light/dark setting at launch.
  */
-type BrandFamily = { brand: string; brandLight: string; brandDark: string; brandSoft: string; brandSoftInk: string; tint: string };
+type BrandFamily = {
+  brand: string; brandLight: string; brandDark: string; brandSoft: string; brandSoftInk: string; tint: string;
+  /** Mesh-gradient glows on the brand header. */
+  glowA: string; glowB: string;
+  ink: string; inkSoft: string; muted: string; faint: string; border: string; bg: string; card: string; cardAlt: string;
+  /** rgb of the ink, for neutral shadows. */
+  inkRgb: string;
+};
 
-// Contrast (white text): raspberry 5.6:1, partner green 5.0:1; dark-mode fills 4.8:1 and 4.5:1.
+// Contrast: white on brand 4.6:1 (pink) and 5.0:1 (emerald); muted on the page 5.1:1 or more.
 const BRAND: Record<'customer' | 'partner', { light: BrandFamily; dark: BrandFamily }> = {
   customer: {
-    light: { brand: '#b83a50', brandLight: '#d9556b', brandDark: '#a82f45', brandSoft: '#fbeef0', brandSoftInk: '#a82f45', tint: '110,38,52' },
-    dark: { brand: '#c4465c', brandLight: '#d9556b', brandDark: '#a82f45', brandSoft: '#3a1c22', brandSoftInk: '#f2a7b4', tint: '0,0,0' }
+    light: {
+      brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#ffe8f0', brandSoftInk: '#a80d47', tint: '200,20,90',
+      glowA: '#ff8a1f', glowB: '#7c3aed',
+      ink: '#1c1230', inkSoft: '#43385a', muted: '#6a6080', faint: '#cbc3d9', border: '#ece6f4', bg: '#f7f4fb', card: '#ffffff', cardAlt: '#f2edf9', inkRgb: '28,18,48'
+    },
+    dark: {
+      brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#3b1428', brandSoftInk: '#ff9dbc', tint: '0,0,0',
+      glowA: '#ff8a1f', glowB: '#7c3aed',
+      ink: '#f4effa', inkSoft: '#dcd3e8', muted: '#b3a8c4', faint: '#5a4f6b', border: '#2f2640', bg: '#0f0b17', card: '#1a1424', cardAlt: '#241c31', inkRgb: '0,0,0'
+    }
   },
   partner: {
-    light: { brand: '#2f7d5b', brandLight: '#3a8f69', brandDark: '#245c45', brandSoft: '#e6f2ec', brandSoftInk: '#245c45', tint: '22,74,52' },
-    dark: { brand: '#358562', brandLight: '#3a8f69', brandDark: '#245c45', brandSoft: '#173328', brandSoftInk: '#9fd8bd', tint: '0,0,0' }
+    light: {
+      brand: '#0b7f62', brandLight: '#17b890', brandDark: '#055c47', brandSoft: '#def5ec', brandSoftInk: '#055c47', tint: '6,80,62',
+      glowA: '#b4e43a', glowB: '#0ea5e9',
+      ink: '#0e2420', inkSoft: '#30463f', muted: '#5b6d66', faint: '#bccbc5', border: '#e1ebe7', bg: '#f3f8f6', card: '#ffffff', cardAlt: '#e9f3ef', inkRgb: '14,36,32'
+    },
+    dark: {
+      brand: '#0b7f62', brandLight: '#17b890', brandDark: '#055c47', brandSoft: '#0f2e25', brandSoftInk: '#7fe3c1', tint: '0,0,0',
+      glowA: '#b4e43a', glowB: '#0ea5e9',
+      ink: '#eef6f2', inkSoft: '#cfe0d9', muted: '#9fb4ac', faint: '#4a5c55', border: '#22332d', bg: '#08110e', card: '#111d19', cardAlt: '#182621', inkRgb: '0,0,0'
+    }
   }
 };
 const FAMILY = BRAND[IS_PARTNER_APP ? 'partner' : 'customer'];
 
 function palette(b: BrandFamily, dark: boolean) {
   return {
-    bg: dark ? '#141110' : '#f7f3f2', // warm neutral page under white cards
-    card: dark ? '#211d1b' : '#ffffff',
-    cardAlt: dark ? '#2a2523' : '#f5efed',
-    ink: dark ? '#f3eeec' : '#2a2523', // warm ink from the wordmark
-    inkSoft: dark ? '#dcd4d0' : '#4a423e',
-    muted: dark ? '#b9afaa' : '#6f6660', // 5.6:1 on white
-    faint: dark ? '#5a504c' : '#c9bfbb',
-    border: dark ? '#3a3330' : '#ece6e3',
+    bg: b.bg, // tinted page under white cards
+    card: b.card,
+    cardAlt: b.cardAlt,
+    ink: b.ink,
+    inkSoft: b.inkSoft,
+    muted: b.muted,
+    faint: b.faint,
+    border: b.border,
+    glowA: b.glowA,
+    glowB: b.glowB,
+    inkRgb: b.inkRgb,
     brand: b.brand,
     brandLight: b.brandLight,
     brandDark: b.brandDark,
     brandSoft: b.brandSoft,
+    brandSoftInk: b.brandSoftInk, // text on brandSoft
     onBrand: '#ffffff',
     // Brand header (logo gradient) and what sits on it.
     onHeader: '#ffffff',
-    onHeaderMuted: IS_PARTNER_APP ? '#e9f5ef' : '#fbe9ec',
-    headerGlass: 'rgba(255,255,255,0.16)',
-    headerGlassBorder: 'rgba(255,255,255,0.30)',
+    onHeaderMuted: IS_PARTNER_APP ? '#e4f7ef' : '#ffe6ee',
+    headerGlass: 'rgba(255,255,255,0.18)',
+    headerGlassBorder: 'rgba(255,255,255,0.34)',
     // The pulse dot: live, ETA and offer badges. Ink text on it (4.9:1), never small coral text on white.
-    coral: '#ff5a3c',
-    coralSoft: dark ? '#3d1d15' : '#ffe9e3',
-    coralInk: dark ? '#ffb4a3' : '#c2391f',
+    coral: '#ff8a1f',
+    coralSoft: dark ? '#3a2210' : '#ffefdf',
+    coralInk: dark ? '#ffb27a' : '#b34700',
     plus: '#f2c14e', // Nabz Plus only
     // Tinted feature surfaces (hero and highlight cards, selected states) with ink text.
     night: b.brandSoft,
-    nightAlt: dark ? '#4a2830' : IS_PARTNER_APP ? '#d3e8dc' : '#f6dde1',
-    wine: '#14110f', // full-screen calls only
-    wine2: '#2a2523',
-    onNight: dark ? '#f3eeec' : '#2a2523',
-    onNightMuted: dark ? '#b9afaa' : '#6f6660',
-    tabBar: dark ? '#211d1b' : '#ffffff',
+    nightAlt: dark ? (IS_PARTNER_APP ? '#173d31' : '#4a1d35') : IS_PARTNER_APP ? '#c9eedf' : '#ffd6e4',
+    wine: IS_PARTNER_APP ? '#06130f' : '#0d0717', // full-screen calls only
+    wine2: IS_PARTNER_APP ? '#0e2420' : '#1c1230', // always-dark surfaces (offline bar, tab dock)
+    onNight: b.ink,
+    onNightMuted: b.muted,
+    tabBar: b.card,
     accent: b.brand,
     accentSoft: b.brandSoft,
     rose: dark ? '#f97066' : '#c62f1d', // errors: not the brand colour
@@ -75,8 +102,8 @@ function palette(b: BrandFamily, dark: boolean) {
     sky: dark ? '#84caff' : '#1f6f99',
     skySoft: dark ? '#102a43' : '#e6f0f5',
     gold: dark ? b.brandSoftInk : b.brand, // small accent labels
-    overlay: dark ? 'rgba(0,0,0,0.65)' : 'rgba(42,37,35,0.5)',
-    shadow: dark ? '#000000' : '#2a2523',
+    overlay: dark ? 'rgba(0,0,0,0.65)' : `rgba(${b.inkRgb},0.5)`,
+    shadow: dark ? '#000000' : b.ink,
     tint: b.tint // rgb of the brand shadow, for the clay depth
   };
 }
@@ -103,11 +130,25 @@ export type ArtTone = keyof typeof ART_TONES;
  * bold 20pt+ text). Kept here so Home and any future offer surface match.
  */
 export const OFFER_GRADIENTS = {
-  plus: { from: '#2a2523', to: '#5b4330', accent: C.plus },
+  plus: { from: '#1c1230', to: '#4b2a5e', accent: C.plus },
   brand: { from: C.brandLight, to: C.brandDark, accent: '#ffffff' },
   mint: { from: '#0b7a44', to: '#13915a', accent: '#ffffff' },
   coral: { from: '#b42318', to: '#d9482b', accent: '#ffffff' }
 } as const;
+
+/**
+ * Vivid service gradients for the big service tiles (white icons on them; the
+ * darker end keeps the icon at 3:1 or more).
+ */
+export const SERVICE_GRADIENTS = {
+  brand: { from: C.brandLight, to: C.brandDark },
+  teal: { from: '#12b5a5', to: '#0b5f74' },
+  sunset: { from: '#ff9a3c', to: '#d8104f' },
+  violet: { from: '#9b6bff', to: '#5420c8' },
+  sky: { from: '#38bdf8', to: '#1d4ed8' },
+  ink: { from: C.inkSoft, to: C.wine2 }
+} as const;
+export type ServiceGradient = keyof typeof SERVICE_GRADIENTS;
 
 /** Which colour family each medicine category wears (shelf colours, like a real store). */
 const CATEGORY_TONE: Record<string, ArtTone> = {
@@ -130,13 +171,13 @@ export function artTone(category?: string, name = ''): ArtTone {
 
 /**
  * Embedded font families (loaded in app/_layout.tsx before first render).
- * Headings are semibold and text tops out at bold: extra-bold everywhere
- * reads as shouting, so `heavy` / `displayHeavy` resolve to bold.
+ * Headings are bold Outfit (extra-bold for the big hero numbers); body text
+ * tops out at bold Manrope.
  */
 export const F = {
-  display: 'Outfit_600SemiBold',
-  displayItalic: 'Outfit_600SemiBold',
-  displayHeavy: 'Outfit_700Bold',
+  display: 'Outfit_700Bold',
+  displayItalic: 'Outfit_700Bold',
+  displayHeavy: 'Outfit_800ExtraBold',
   regular: 'Manrope_400Regular',
   medium: 'Manrope_500Medium',
   semi: 'Manrope_600SemiBold',
@@ -157,49 +198,50 @@ export const shadow = {
 };
 
 /**
- * Clay depth (boxShadow, New Architecture). Light from the top-left: a soft
- * highlight inside the top edge and a brand-tinted shadow below, so surfaces
- * look gently moulded rather than flat. Dark mode keeps only a faint rim.
+ * Depth (boxShadow, New Architecture): crisp layered shadows tinted with the
+ * brand, so white cards float off the tinted page and filled buttons glow.
+ * Dark mode keeps a faint rim and a deep shadow.
  */
 const T = C.tint;
+const K = C.inkRgb;
 export const depth = {
   /** Cards and list groups. */
   card: (IS_DARK
-    ? { boxShadow: '0 0 0 1px rgba(255,255,255,0.05), 0 10px 20px -10px rgba(0,0,0,0.7)' }
-    : { boxShadow: `inset 0 1px 0 rgba(255,255,255,0.9), 0 10px 22px -12px rgba(${T},0.22), 0 2px 4px rgba(42,37,35,0.05)` }) as ViewStyle,
-  /** Puffy icon tiles (services, store icons). */
+    ? { boxShadow: '0 0 0 1px rgba(255,255,255,0.05), 0 12px 24px -12px rgba(0,0,0,0.8)' }
+    : { boxShadow: `0 1px 2px rgba(${K},0.05), 0 14px 30px -18px rgba(${T},0.30)` }) as ViewStyle,
+  /** Icon tiles (services, store icons). */
   tile: (IS_DARK
-    ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 16px -8px rgba(0,0,0,0.7)' }
-    : { boxShadow: `inset 3px 3px 6px rgba(255,255,255,0.95), inset -3px -4px 8px rgba(${T},0.10), 0 10px 18px -10px rgba(${T},0.35)` }) as ViewStyle,
+    ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 20px -10px rgba(0,0,0,0.8)' }
+    : { boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), 0 12px 22px -10px rgba(${T},0.50)` }) as ViewStyle,
   /** Things that float: cart bar, brand header, search on the header, sheets. */
   raised: (IS_DARK
-    ? { boxShadow: '0 14px 28px -12px rgba(0,0,0,0.8)' }
-    : { boxShadow: `0 16px 30px -14px rgba(${T},0.45), 0 4px 10px rgba(42,37,35,0.08)` }) as ViewStyle,
-  /** Filled brand buttons: highlight on top, darker lip below, coloured glow. */
+    ? { boxShadow: '0 16px 32px -14px rgba(0,0,0,0.85)' }
+    : { boxShadow: `0 18px 36px -16px rgba(${T},0.50), 0 4px 10px rgba(${K},0.08)` }) as ViewStyle,
+  /** Filled brand buttons: a soft coloured glow under them. */
   button: (IS_DARK
-    ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 0 rgba(0,0,0,0.25), 0 8px 16px -8px rgba(0,0,0,0.7)' }
-    : { boxShadow: `inset 0 2px 0 rgba(255,255,255,0.28), inset 0 -3px 0 rgba(0,0,0,0.16), 0 10px 18px -8px rgba(${T},0.55)` }) as ViewStyle,
-  /** Pressed: the lip flattens. */
-  pressed: { boxShadow: 'inset 0 3px 6px rgba(0,0,0,0.20)' } as ViewStyle
+    ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 10px 20px -10px rgba(0,0,0,0.8)' }
+    : { boxShadow: `inset 0 1px 0 rgba(255,255,255,0.25), 0 12px 22px -10px rgba(${T},0.65)` }) as ViewStyle,
+  /** Pressed: the glow tightens. */
+  pressed: { boxShadow: IS_DARK ? 'inset 0 2px 6px rgba(0,0,0,0.35)' : `0 4px 10px -6px rgba(${T},0.55)` } as ViewStyle
 };
 
-/** Card elevation (kept under the old name so every screen picks up the clay depth). */
+/** Card elevation (kept under the old name so every screen picks up the new depth). */
 export const clay: ViewStyle = depth.card;
 
-/** Filled buttons: the clay lip. */
+/** Filled buttons: the glow. */
 export const clayButton: ViewStyle = depth.button;
 
-/** Corner radii: badges and ADD 8, buttons and inputs 12, cards 16, tiles 20, sheets 28. */
-export const R = { sm: 8, md: 12, lg: 16, xl: 20, sheet: 28, full: 999 } as const;
+/** Corner radii: badges and ADD 10, buttons and inputs 14, cards 20, tiles 24, sheets 32. */
+export const R = { sm: 10, md: 14, lg: 20, xl: 24, sheet: 32, full: 999 } as const;
 
 /** Spacing scale (4-point grid). Screen edge is 16. */
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
 
 /** Type ramp (docs/design/brand-ui): use these instead of ad hoc sizes in new code. */
 export const TYPE = {
-  display: { fontFamily: 'Outfit_700Bold', fontSize: 30, letterSpacing: -0.5, lineHeight: 34 },
-  title: { fontFamily: 'Outfit_600SemiBold', fontSize: 22, letterSpacing: -0.3, lineHeight: 28 },
-  headline: { fontFamily: 'Outfit_600SemiBold', fontSize: 18, letterSpacing: -0.2, lineHeight: 24 },
+  display: { fontFamily: 'Outfit_800ExtraBold', fontSize: 32, letterSpacing: -0.8, lineHeight: 36 },
+  title: { fontFamily: 'Outfit_700Bold', fontSize: 24, letterSpacing: -0.5, lineHeight: 30 },
+  headline: { fontFamily: 'Outfit_700Bold', fontSize: 18, letterSpacing: -0.3, lineHeight: 24 },
   body: { fontFamily: 'Manrope_600SemiBold', fontSize: 15, lineHeight: 21 },
   subhead: { fontFamily: 'Manrope_500Medium', fontSize: 13, lineHeight: 18 },
   caption: { fontFamily: 'Manrope_700Bold', fontSize: 11, letterSpacing: 0.6 }
@@ -208,14 +250,14 @@ export const TYPE = {
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   card: { backgroundColor: C.card, borderRadius: R.lg, padding: 16, borderWidth: 1, borderColor: C.border, ...clay },
-  display: { fontFamily: F.display, fontSize: 28, color: C.ink, letterSpacing: -0.5, lineHeight: 34 },
-  h1: { fontFamily: F.display, fontSize: 24, color: C.onNight, letterSpacing: -0.4, lineHeight: 30 },
-  h2: { fontFamily: F.bold, fontSize: 18, color: C.ink, letterSpacing: -0.2 },
+  display: { fontFamily: F.displayHeavy, fontSize: 30, color: C.ink, letterSpacing: -0.8, lineHeight: 35 },
+  h1: { fontFamily: F.display, fontSize: 25, color: C.onNight, letterSpacing: -0.6, lineHeight: 31 },
+  h2: { fontFamily: F.display, fontSize: 19, color: C.ink, letterSpacing: -0.3 },
   h3: { fontFamily: F.bold, fontSize: 16, color: C.ink },
   body: { fontFamily: F.medium, fontSize: 15, color: C.inkSoft, lineHeight: 22 },
   muted: { fontFamily: F.medium, color: C.muted, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: F.semi, color: C.muted, fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
-  section: { fontFamily: F.bold, fontSize: 17, color: C.ink, marginTop: 24, marginBottom: 10 },
+  section: { fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.4, marginTop: 24, marginBottom: 10 },
   // No boxShadow on TextInput: on Android it swallows the left padding and the
   // text starts at the border.
   input: {
@@ -226,9 +268,9 @@ export const ui = StyleSheet.create({
   btnText: { color: C.onBrand, fontFamily: F.bold, fontSize: 15 },
   // Kept for existing screens: the same red primary button as btn.
   btnDark: { backgroundColor: C.brand, minHeight: 50, borderRadius: R.md, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', ...depth.button },
-  btnOutline: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, borderRadius: R.md, minHeight: 46, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', ...depth.card },
+  btnOutline: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, borderRadius: R.md, minHeight: 48, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   btnOutlineText: { color: C.brand, fontFamily: F.bold },
-  pill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: C.brandSoft },
+  pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.full, backgroundColor: C.brandSoft },
   pillText: { fontSize: 11, fontFamily: F.bold, color: C.brand },
   error: { backgroundColor: C.roseSoft, color: C.roseInk, padding: 12, borderRadius: R.md, overflow: 'hidden', fontFamily: F.semi },
   good: { backgroundColor: C.mintSoft, padding: 12, borderRadius: R.md }

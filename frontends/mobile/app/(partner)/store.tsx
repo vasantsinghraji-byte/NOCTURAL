@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlarmClock, BellRing, ChevronRight, ClipboardList, EyeOff, IndianRupee, PackageMinus, PackagePlus, PackageX, Settings2, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import type { StoreToday } from '@medrush/shared';
 import { api } from '@/lib/api';
@@ -10,7 +9,9 @@ import { fmtClock, inr, problem } from '@/lib/market';
 import { Title } from '@/lib/marketUI';
 import { success } from '@/lib/motion';
 import { useTabBarSpace } from '@/lib/PillTabBar';
-import { C, F, clay, ui } from '@/lib/theme';
+import { C, F, R, SERVICE_GRADIENTS, clay, ui } from '@/lib/theme';
+import { BrandHeader } from '@/lib/BrandHeader';
+import { EmbossTile } from '@/lib/Skeuo';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -19,7 +20,6 @@ const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good mor
  * things that need doing (new orders, low or expiring stock), each one tap away.
  */
 export default function StoreToday() {
-  const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const [data, setData] = useState<StoreToday | null>(null);
   const [error, setError] = useState('');
@@ -75,7 +75,7 @@ export default function StoreToday() {
   return (
     <View style={ui.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: tabSpace }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={C.brand} />}>
-        <View style={[s.head, { paddingTop: insets.top + 14 }]}>
+        <BrandHeader style={s.head}>
           <Text style={s.hello}>{greet()},</Text>
           <Text style={s.name} numberOfLines={2}>{shop.name}</Text>
           <View style={[s.open, shop.isOpen && !paused && s.openOn]}>
@@ -84,7 +84,7 @@ export default function StoreToday() {
               <Text style={s.openSub}>{statusLine}</Text>
             </View>
             {switching ? <ActivityIndicator color="#ffffff" /> : (
-              <Switch value={shop.isOpen} onValueChange={setOpen} trackColor={{ true: '#3dd68c', false: C.faint }} thumbColor="#ffffff"
+              <Switch value={shop.isOpen} onValueChange={setOpen} trackColor={{ true: C.glowA, false: 'rgba(255,255,255,0.35)' }} thumbColor="#ffffff"
                 accessibilityLabel={shop.isOpen ? 'Shop open. Double tap to close' : 'Shop closed. Double tap to open'} />
             )}
           </View>
@@ -93,7 +93,7 @@ export default function StoreToday() {
             <Tile icon={BellRing} label="New" value={String(orders.new)} sub="to accept" />
             <Tile icon={ClipboardList} label="In progress" value={String(orders.inProgress)} sub="packing / on way" />
           </View>
-        </View>
+        </BrandHeader>
 
         <View style={{ padding: 16, gap: 12 }}>
           {error ? <Text style={s.errorText}>{error}</Text> : null}
@@ -115,8 +115,8 @@ export default function StoreToday() {
 
           <Title size={20}>Quick actions</Title>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Action icon={PackagePlus} label="Receive stock" onPress={() => router.push({ pathname: '/stock', params: { receive: '1' } })} />
-            <Action icon={Settings2} label="Shop settings" onPress={() => router.push('/store-settings')} />
+            <Action icon={PackagePlus} label="Receive stock" look="teal" onPress={() => router.push({ pathname: '/stock', params: { receive: '1' } })} />
+            <Action icon={Settings2} label="Shop settings" look="sky" onPress={() => router.push('/store-settings')} />
           </View>
           <View style={s.card}>
             <Text style={s.rowText}>
@@ -133,40 +133,39 @@ export default function StoreToday() {
 function Tile({ icon: Icon, label, value, sub }: { icon: LucideIcon; label: string; value: string; sub: string }) {
   return (
     <View style={s.tile} accessible accessibilityLabel={`${label}: ${value}, ${sub}`}>
-      <Icon size={16} color={C.gold} />
+      <Icon size={16} color={C.onHeader} />
       <Text style={s.tileValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={s.tileLabel} numberOfLines={2}>{label} · {sub}</Text>
     </View>
   );
 }
 
-function Action({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+function Action({ icon: Icon, label, look, onPress }: { icon: LucideIcon; label: string; look: keyof typeof SERVICE_GRADIENTS; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.action, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
-      <View style={s.actionIcon}><Icon size={22} color={C.brand} /></View>
+      <EmbossTile size={48} radius={16} gradient={SERVICE_GRADIENTS[look]}><Icon size={22} color="#ffffff" strokeWidth={2.2} /></EmbossTile>
       <Text style={s.actionText}>{label}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  head: { backgroundColor: C.night, paddingHorizontal: 18, paddingBottom: 20, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, gap: 14 },
-  hello: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 15 },
-  name: { color: C.onNight, fontFamily: F.display, fontSize: 30, marginTop: -10 },
-  open: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, backgroundColor: C.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  openOn: { borderColor: 'rgba(61,214,140,0.6)', backgroundColor: 'rgba(61,214,140,0.14)' },
-  openTitle: { color: C.onNight, fontFamily: F.bold, fontSize: 17 },
-  openSub: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 13 },
-  tile: { flex: 1, borderRadius: 16, padding: 12, gap: 3, backgroundColor: C.card },
-  tileValue: { color: C.onNight, fontFamily: F.display, fontSize: 20 },
-  tileLabel: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 11 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, minHeight: 72, ...clay },
+  head: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
+  hello: { color: C.onHeaderMuted, fontFamily: F.semi, fontSize: 15, marginTop: 4 },
+  name: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, marginTop: -10 },
+  open: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: R.lg, padding: 14, backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: C.headerGlassBorder },
+  openOn: { borderColor: C.glowA, backgroundColor: C.headerGlass },
+  openTitle: { color: C.onHeader, fontFamily: F.display, fontSize: 18 },
+  openSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13 },
+  tile: { flex: 1, borderRadius: R.lg, padding: 12, gap: 3, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
+  tileValue: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 24 },
+  tileLabel: { color: C.onHeaderMuted, fontFamily: F.semi, fontSize: 11 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: R.lg, padding: 14, minHeight: 72, ...clay },
   rowIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: F.bold, fontSize: 16, color: C.ink },
   rowText: { fontFamily: F.medium, fontSize: 14, color: C.muted, lineHeight: 20 },
-  card: { backgroundColor: C.card, borderRadius: 16, padding: 14, ...clay },
-  action: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 10, minHeight: 96, ...clay },
-  actionIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: C.card, borderRadius: R.lg, padding: 14, ...clay },
+  action: { flex: 1, backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 12, minHeight: 110, ...clay },
   actionText: { fontFamily: F.bold, fontSize: 15, color: C.ink },
   errorText: { color: C.roseInk, fontFamily: F.semi, fontSize: 14, textAlign: 'center' }
 });

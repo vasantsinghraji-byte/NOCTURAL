@@ -102,7 +102,7 @@ module.exports = {
       ],
       [
         'expo-notifications',
-        { color: '#b83a50', defaultChannel: 'orders', sounds: ['./assets/sounds/visit_ring.wav'] }
+        { color: '#e5175e', defaultChannel: 'orders', sounds: ['./assets/sounds/visit_ring.wav'] }
       ],
       [
         'expo-build-properties',

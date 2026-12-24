@@ -12,7 +12,8 @@ import { appAlert } from '@/lib/dialog';
 import { stopBackgroundOnline } from '@/lib/partnerOnline';
 import { PayoutsCard } from '@/lib/payoutsCard';
 import { MyPostsCard } from '@/lib/partnerPosts';
-import { C, F, clay, ui } from '@/lib/theme';
+import { C, F, R, clay, ui } from '@/lib/theme';
+import { BrandGradient, LightStatusBar } from '@/lib/BrandHeader';
 import { PhotoAvatar } from '@/lib/profilePhoto';
 
 const STAFF_ROLES = ['nurse', 'physiotherapist', 'medical_staff'];
@@ -72,9 +73,11 @@ export function PartnerAccount({ embedded = false }: { embedded?: boolean }) {
   return (
     <ScrollView style={ui.screen} contentContainerStyle={{ paddingBottom: embedded ? tabSpace : insets.bottom + 30 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
       <View style={[styles.head, { paddingTop: insets.top + 12 }]}>
+        <BrandGradient />
+        <LightStatusBar />
 {!embedded && (
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
-          <ArrowLeft size={20} color={C.onNight} />
+          <ArrowLeft size={20} color={C.onHeader} />
         </Pressable>
         )}
         <Text style={styles.eyebrow}>MY ACCOUNT</Text>
@@ -83,7 +86,7 @@ export function PartnerAccount({ embedded = false }: { embedded?: boolean }) {
         <Text style={styles.sub}>{acct?.kind === 'PHARMACY' ? acct.store?.name || 'Pharmacy partner' : [roleLabel(acct?.role), acct?.profile?.qualification].filter(Boolean).join(' · ')}</Text>
         {acct && (
           <View style={styles.ratingRow}>
-            <Star size={16} color={C.gold} fill={acct.rating.average ? C.gold : 'transparent'} />
+            <Star size={16} color={C.plus} fill={acct.rating.average ? C.plus : 'transparent'} />
             <Text style={styles.ratingText}>{acct.rating.average ? `${acct.rating.average.toFixed(1)} · ${acct.rating.count} reviews` : 'New · no reviews yet'}</Text>
           </View>
         )}
@@ -216,13 +219,13 @@ function Check({ ok, icon: Icon, label }: { ok: boolean; icon: typeof Wallet; la
 }
 
 const styles = StyleSheet.create({
-  head: { backgroundColor: C.night, paddingHorizontal: 18, paddingBottom: 22, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, gap: 4 },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  eyebrow: { color: C.onNightMuted, fontFamily: F.heavy, fontSize: 12, letterSpacing: 1 },
-  name: { color: C.onNight, fontFamily: F.display, fontSize: 34, lineHeight: 38 },
-  sub: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 14, textTransform: 'capitalize' },
+  head: { backgroundColor: C.brand, paddingHorizontal: 18, paddingBottom: 24, borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, gap: 4, overflow: 'hidden' },
+  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  eyebrow: { color: C.onHeaderMuted, fontFamily: F.heavy, fontSize: 12, letterSpacing: 1.4 },
+  name: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 34, lineHeight: 38, letterSpacing: -0.9 },
+  sub: { color: C.onHeaderMuted, fontFamily: F.semi, fontSize: 14, textTransform: 'capitalize' },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  ratingText: { color: C.onNight, fontFamily: F.bold, fontSize: 14 },
+  ratingText: { color: C.onHeader, fontFamily: F.bold, fontSize: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', flexGrow: 1, backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 4, ...clay },
   tileValue: { fontFamily: F.heavy, fontSize: 20, color: C.ink },

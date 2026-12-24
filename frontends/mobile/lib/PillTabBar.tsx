@@ -27,7 +27,7 @@ const DOCK_GAP = 10;
 const PAD = 6;
 // The dock stays dark in both themes: the brand bubble glows on it, and the
 // white active icon always has contrast.
-const DOCK = IS_DARK ? '#2e2826' : '#2a2523';
+const DOCK = IS_DARK ? C.cardAlt : C.wine2;
 const IDLE = 'rgba(255,255,255,0.62)';
 
 /** Bottom space a tab screen leaves so its last item clears the dock. */

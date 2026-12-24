@@ -133,7 +133,7 @@ export async function startBackgroundOnline(): Promise<boolean> {
       foregroundService: {
         notificationTitle: "You're online on Nabz Partner",
         notificationBody: 'You will get visit requests near you. Go offline in the app to stop.',
-        notificationColor: '#2f7d5b',
+        notificationColor: '#0b7f62',
         killServiceOnDestroy: false
       }
     });

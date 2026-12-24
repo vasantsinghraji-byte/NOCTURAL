@@ -50,9 +50,10 @@ export default function Welcome() {
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <BrandGradient />
-      <View style={[styles.orb, { top: -120, right: -90 }]} />
-      <View style={[styles.orb, { top: 260, left: -140, width: 300, height: 300 }]} />
+      <BrandGradient pulse={false} />
+      <View style={[styles.orb, { top: -120, right: -90, backgroundColor: 'rgba(255,255,255,0.07)' }]} />
+      <View style={[styles.orb, { top: 260, left: -140, width: 300, height: 300, backgroundColor: `${C.glowA}22` }]} />
+      <View style={[styles.orb, { bottom: -160, right: -120, width: 340, height: 340, backgroundColor: `${C.glowB}26` }]} />
 
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>
         <View style={styles.topRow}>
@@ -87,7 +88,7 @@ export default function Welcome() {
               the mobile number + password on the sign-in screen. */}
           <PressScale style={[styles.primary, !agreed && { opacity: 0.6 }]} accessibilityRole="button"
             onPress={() => { if (!needTerms()) router.push(methods.phone ? '/phone' : { pathname: '/login', params: { use: 'phone' } }); }}>
-            <Phone size={18} color={C.brand} />
+            <Phone size={18} color={C.brandDark} />
             <Text style={styles.primaryText}>{methods.phone ? t('welcome.phone') : t('welcome.mobile')}</Text>
           </PressScale>
           {GOOGLE_CONFIGURED && methods.google && (
@@ -132,15 +133,15 @@ const styles = StyleSheet.create({
   floatTitle: { color: C.onNight, fontFamily: F.bold, fontSize: 12 },
   floatSub: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 11 },
   kicker: { color: C.onHeaderMuted, fontFamily: F.bold, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', marginTop: 14 },
-  title: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 48, lineHeight: 52, marginTop: 8, letterSpacing: -1 },
+  title: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 52, lineHeight: 54, marginTop: 8, letterSpacing: -1.6 },
   sub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 15, lineHeight: 22, marginTop: 10, maxWidth: 330 },
-  primary: { flexDirection: 'row', gap: 10, backgroundColor: '#ffffff', borderRadius: 16, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 -3px 0 rgba(0,0,0,0.08), 0 14px 26px -12px rgba(0,0,0,0.45)' },
-  primaryText: { color: C.brand, fontFamily: F.heavy, fontSize: 16 },
+  primary: { flexDirection: 'row', gap: 10, backgroundColor: '#ffffff', borderRadius: 999, paddingVertical: 17, minHeight: 58, alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 30px -12px rgba(0,0,0,0.5)' },
+  primaryText: { color: C.brandDark, fontFamily: F.display, fontSize: 17 },
   links: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 8 },
   link: { color: C.onHeader, fontFamily: F.bold, fontSize: 14 },
   sep: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.onHeaderMuted },
   partner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, padding: 14, borderRadius: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, padding: 14, borderRadius: 999, paddingHorizontal: 18,
     borderWidth: 1, borderColor: C.headerGlassBorder, backgroundColor: C.headerGlass
   },
   partnerText: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13, flex: 1 },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { etaLong, etaShort } from '@/lib/eta';
 import { isStaleVisit } from '@/lib/activeItems';
 import { Text } from '@/lib/T';
@@ -21,10 +21,10 @@ import { IconTile, serviceIcon } from '@/lib/icons';
 import { inr as money } from '@/lib/market';
 import { BottomSheet } from '@/lib/marketUI';
 import { PressScale, Rise, Skeleton } from '@/lib/motion';
-import { C, F, OFFER_GRADIENTS, R, depth, ui } from '@/lib/theme';
-import { BrandHeader, Gradient } from '@/lib/BrandHeader';
+import { C, F, IS_DARK, OFFER_GRADIENTS, R, SERVICE_GRADIENTS, depth, ui, type ServiceGradient } from '@/lib/theme';
+import { BrandHeader, Gradient, Scrim } from '@/lib/BrandHeader';
 import { MedicineArt } from '@/lib/MedicineArt';
-import { EmbossTile, Gloss } from '@/lib/Skeuo';
+import { EmbossTile } from '@/lib/Skeuo';
 import { appAlert } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
 import { EasyHome } from '@/lib/EasyHome';
@@ -186,6 +186,8 @@ function BookHome() {
   }
 
   const first = session?.name?.split(' ')[0];
+  // Large text: the three service cards stack instead of squeezing their labels.
+  const stackTiles = useWindowDimensions().fontScale >= 1.3;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -281,11 +283,13 @@ function BookHome() {
         )}
 
         <Text style={[styles.sectionTitle, { marginTop: 22, marginBottom: 12 }]}>What do you need?</Text>
-        <View style={styles.needRow}>
-          <NeedTile icon={Pill} label="Pharmacy" badge={etaShort(etaMinutes)} onPress={() => router.push('/pharmacy')} />
-          <NeedTile icon={FlaskConical} label="Lab tests" tone="green" onPress={() => router.push('/labs')} />
-          <NeedTile icon={Syringe} label="Nurse at home" tone="coral" badge={nearby.count ? `${nearby.count} online` : undefined} onPress={() => setAllOpen(true)} />
-          <NeedTile icon={Activity} label="Physio & care" tone="violet" onPress={() => router.push('/care')} />
+        <View style={styles.bento}>
+          <BentoTile big icon={Pill} label="Pharmacy" sub="Medicines from licensed stores near you" badge={etaShort(etaMinutes)} look="brand" onPress={() => router.push('/pharmacy')} />
+          <View style={[styles.bentoRow, stackTiles && { flexDirection: 'column' }]}>
+            <BentoTile icon={FlaskConical} label="Lab tests" look="teal" stack={stackTiles} onPress={() => router.push('/labs')} />
+            <BentoTile icon={Syringe} label="Nurse at home" look="sunset" stack={stackTiles} badge={nearby.count ? `${nearby.count} online` : undefined} onPress={() => setAllOpen(true)} />
+            <BentoTile icon={Activity} label="Physio & care" look="violet" stack={stackTiles} onPress={() => router.push('/care')} />
+          </View>
         </View>
 
         {/* Offers, right under the service tiles (server sends only offers that are actually live) */}
@@ -296,7 +300,7 @@ function BookHome() {
               const g = OFFER_GRADIENTS[look.tone];
               return (
                 <PressScale key={b.id} style={styles.banner} onPress={() => onBanner(b)} accessibilityRole="button" accessibilityLabel={`${b.title}. ${b.subtitle}. ${b.cta}`}>
-                  <Gradient from={g.from} to={g.to} radius={18} />
+                  <Gradient from={g.from} to={g.to} radius={R.xl} />
                   {/* Big faint icon as artwork, bottom right */}
                   <View style={styles.bannerArt} pointerEvents="none"><look.icon size={96} color="#ffffff" strokeWidth={1.4} /></View>
                   <View style={styles.bannerIcon}><look.icon size={18} color={g.accent} /></View>
@@ -466,13 +470,28 @@ function ServiceTile({ service, onPress }: { service: CareService; onPress: () =
 }
 
 /** The four big "What do you need?" tiles: embossed icon, label, optional badge. */
-function NeedTile({ icon: Icon, label, badge, tone = 'brand', onPress }: { icon: LucideIcon; label: string; badge?: string; tone?: 'brand' | 'green' | 'coral' | 'violet' | 'ink'; onPress: () => void }) {
-  const look = { brand: { fg: C.brand, tint: C.brandSoft }, green: { fg: C.mint, tint: C.mintSoft }, coral: { fg: C.coralInk, tint: C.coralSoft }, violet: { fg: C.violet, tint: C.violetSoft }, ink: { fg: C.ink, tint: C.cardAlt } }[tone];
+/**
+ * A service card in the Home bento grid: a vivid gradient with a glass icon
+ * chip, a big faint icon as artwork and a white label on a soft scrim. `big`
+ * is the wide Pharmacy card; `stack` lays the small ones out full width.
+ */
+function BentoTile({ icon: Icon, label, sub, badge, look, big, stack, onPress }: {
+  icon: LucideIcon; label: string; sub?: string; badge?: string; look: ServiceGradient; big?: boolean; stack?: boolean; onPress: () => void;
+}) {
+  const g = SERVICE_GRADIENTS[look];
+  const glow = IS_DARK ? '0 12px 24px -12px rgba(0,0,0,0.8)' : `0 16px 28px -14px ${g.to}`;
   return (
-    <PressScale onPress={onPress} style={styles.need} accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge}` : label}>
-      <EmbossTile size={72} radius={22} tint={look.tint}><Icon size={30} color={look.fg} strokeWidth={1.8} /></EmbossTile>
-      {badge ? <View style={styles.needBadge}><Gloss radius={999} strength={0.8} /><Text style={styles.needBadgeText}>{badge}</Text></View> : null}
-      <Text style={styles.needText} numberOfLines={3} maxFontSizeMultiplier={1.5}>{label}</Text>
+    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={[label, sub, badge].filter(Boolean).join(', ')}
+      style={[styles.bentoTile, big ? styles.bentoBig : stack ? styles.bentoStacked : styles.bentoSmall, { boxShadow: glow }]}>
+      <Gradient from={g.from} to={g.to} radius={R.xl} />
+      <Scrim radius={R.xl} />
+      <View style={styles.bentoArt} pointerEvents="none"><Icon size={big ? 128 : 88} color="#ffffff" strokeWidth={1.2} /></View>
+      <View style={[styles.bentoIcon, big && styles.bentoIconBig]}><Icon size={big ? 26 : 22} color="#ffffff" strokeWidth={2.2} /></View>
+      {badge ? <View style={styles.bentoBadge}><Text style={styles.bentoBadgeText}>{badge}</Text></View> : null}
+      <View style={{ marginTop: 'auto' }}>
+        <Text style={[styles.bentoLabel, big && styles.bentoLabelBig]} maxFontSizeMultiplier={1.5}>{label}</Text>
+        {sub ? <Text style={styles.bentoSub} maxFontSizeMultiplier={1.5}>{sub}</Text> : null}
+      </View>
     </PressScale>
   );
 }
@@ -493,21 +512,30 @@ function WhenOption({ icon: Icon, title, sub, onPress, disabled }: { icon: Lucid
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mapBtn: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
+  mapBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
   etaLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etaLabel: { fontFamily: F.bold, fontSize: 11.5, letterSpacing: 1, color: C.onHeaderMuted },
-  eta: { fontFamily: F.displayHeavy, fontSize: 30, lineHeight: 34, letterSpacing: -0.6, color: C.onHeader, marginTop: 2 },
+  eta: { fontFamily: F.displayHeavy, fontSize: 36, lineHeight: 40, letterSpacing: -1, color: C.onHeader, marginTop: 2 },
   whereRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   whereText: { flexShrink: 1, fontFamily: F.semi, fontSize: 14, color: C.onHeader },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
   chipOn: { backgroundColor: '#ffffff', borderColor: '#ffffff', boxShadow: '0 6px 12px -6px rgba(0,0,0,0.35)' },
   chipText: { fontFamily: F.bold, fontSize: 13, color: C.onHeader },
   chipTextOn: { color: C.brand },
-  needRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  need: { width: '24%', alignItems: 'center', gap: 8 },
-  needBadge: { position: 'absolute', top: -8, right: -2, backgroundColor: C.coral, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, ...depth.button },
-  needBadgeText: { fontFamily: F.heavy, fontSize: 10, color: C.ink },
-  needText: { fontFamily: F.bold, fontSize: 12.5, lineHeight: 16, color: C.ink, textAlign: 'center' },
+  bento: { gap: 12 },
+  bentoRow: { flexDirection: 'row', gap: 12 },
+  bentoTile: { borderRadius: R.xl, padding: 14, gap: 10, overflow: 'hidden', backgroundColor: C.brand },
+  bentoBig: { minHeight: 136, paddingRight: 22 },
+  bentoSmall: { flex: 1, minHeight: 142 },
+  bentoStacked: { minHeight: 96 },
+  bentoArt: { position: 'absolute', right: -20, bottom: -24, opacity: 0.2, transform: [{ rotate: '-14deg' }] },
+  bentoIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.38)' },
+  bentoIconBig: { width: 52, height: 52, borderRadius: 18 },
+  bentoBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: C.coral, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  bentoBadgeText: { fontFamily: F.heavy, fontSize: 11, letterSpacing: 0.4, color: C.wine2 },
+  bentoLabel: { fontFamily: F.display, fontSize: 16, lineHeight: 20, color: '#ffffff', letterSpacing: -0.2 },
+  bentoLabelBig: { fontSize: 25, lineHeight: 29, letterSpacing: -0.6 },
+  bentoSub: { fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.94)', marginTop: 3, maxWidth: '78%' },
   prod: { width: 132, backgroundColor: C.card, borderRadius: R.lg, padding: 8, ...depth.card },
   prodImg: { height: 84, borderRadius: R.md, overflow: 'hidden' },
   prodOff: { position: 'absolute', top: 0, left: 0, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 6, paddingVertical: 3, borderTopLeftRadius: R.md, borderBottomRightRadius: 8, overflow: 'hidden' },
@@ -522,7 +550,7 @@ const styles = StyleSheet.create({
   demoPillText: { color: C.amber, fontFamily: F.heavy, fontSize: 10, letterSpacing: 1 },
   exitDemo: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
   exitDemoText: { color: C.onHeader, fontFamily: F.bold, fontSize: 11 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, paddingHorizontal: 14, marginTop: 14, minHeight: 50, ...depth.raised },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 18, marginTop: 16, minHeight: 54, ...depth.raised },
   searchInput: { flex: 1, paddingVertical: 12, fontFamily: F.medium, fontSize: 15, color: C.ink },
   dropdown: { position: 'absolute', left: 18, right: 18, backgroundColor: C.card, borderRadius: 16, paddingVertical: 6, overflow: 'hidden', ...depth.raised },
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9 },
@@ -531,14 +559,14 @@ const styles = StyleSheet.create({
   dropPrice: { fontFamily: F.bold, fontSize: 13, color: C.brand },
   easyOffer: { backgroundColor: C.card, borderRadius: 16, padding: 16, gap: 4, marginTop: 14, borderWidth: 1.5, borderColor: C.brandSoft },
   outside: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.amberSoft, borderRadius: 16, padding: 14, marginTop: 14 },
-  upcoming: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.night, borderRadius: 16, padding: 14, marginTop: 14 },
+  upcoming: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.night, borderRadius: R.lg, padding: 14, marginTop: 14, borderWidth: 1, borderColor: C.nightAlt },
   upLabel: { color: C.gold, fontFamily: F.heavy, fontSize: 10, letterSpacing: 1 },
   upTitle: { color: C.onNight, fontFamily: F.bold, fontSize: 15, marginTop: 2 },
   upSub: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 12 },
   upBtn: { backgroundColor: C.brand, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, ...depth.button },
   upBtnText: { color: C.onBrand, fontFamily: F.heavy, fontSize: 12 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 22, marginBottom: 6 },
-  sectionTitle: { flexShrink: 1, fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.3 },
+  sectionTitle: { flexShrink: 1, fontFamily: F.display, fontSize: 22, color: C.ink, letterSpacing: -0.5 },
   sectionLink: { fontFamily: F.bold, fontSize: 14, color: C.brand },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
   cell: { width: '25%', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 2, minHeight: 112 },
@@ -546,7 +574,7 @@ const styles = StyleSheet.create({
   when: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 14, minHeight: 72, borderWidth: 1.5, borderColor: C.border },
   whenIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' },
   sheetGroup: { fontFamily: F.bold, fontSize: 14, color: C.inkSoft, marginTop: 6 },
-  banner: { width: 280, borderRadius: 18, padding: 16, gap: 6, minHeight: 156, overflow: 'hidden', ...depth.raised },
+  banner: { width: 280, borderRadius: R.xl, padding: 16, gap: 6, minHeight: 156, overflow: 'hidden', ...depth.raised },
   bannerArt: { position: 'absolute', right: -14, bottom: -18, opacity: 0.16, transform: [{ rotate: '-12deg' }] },
   bannerIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   bannerTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, marginTop: 4, color: '#ffffff', maxWidth: '88%' },

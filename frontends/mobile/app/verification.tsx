@@ -9,7 +9,8 @@ import type { VerificationItem, VerificationStatus } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { appAlert } from '@/lib/dialog';
 import { SheetHandle, useSheetDrag } from '@/lib/motion';
-import { C, F, clay, ui } from '@/lib/theme';
+import { C, F, R, clay, ui } from '@/lib/theme';
+import { BrandGradient, LightStatusBar } from '@/lib/BrandHeader';
 import { uploadFile } from '@/lib/upload';
 
 /**
@@ -59,8 +60,10 @@ export default function VerificationScreen() {
   return (
     <ScrollView style={ui.screen} contentContainerStyle={{ paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
       <View style={[styles.head, { paddingTop: insets.top + 10 }]}>
+        <BrandGradient />
+        <LightStatusBar />
         <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back">
-          <ArrowLeft size={20} color={C.onNight} />
+          <ArrowLeft size={20} color={C.onHeader} />
         </Pressable>
         <Text style={styles.title}>Your documents</Text>
         <Text style={styles.sub}>We check every partner before they work with patients. Most checks take a working day.</Text>
@@ -224,12 +227,12 @@ function UploadSheet({ item, onClose, onDone }: { item: VerificationItem | null;
 }
 
 const styles = StyleSheet.create({
-  head: { backgroundColor: C.night, paddingHorizontal: 18, paddingBottom: 22, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, gap: 4 },
-  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  title: { color: C.onNight, fontFamily: F.display, fontSize: 34, lineHeight: 38 },
-  sub: { color: C.onNightMuted, fontFamily: F.medium, fontSize: 14, lineHeight: 20 },
-  bar: { height: 8, borderRadius: 4, backgroundColor: C.nightAlt, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: C.gold },
+  head: { backgroundColor: C.brand, paddingHorizontal: 18, paddingBottom: 24, borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, gap: 4, overflow: 'hidden' },
+  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  title: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 34, lineHeight: 38, letterSpacing: -0.9 },
+  sub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 14, lineHeight: 20 },
+  bar: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: '#ffffff' },
   card: { backgroundColor: C.card, borderRadius: 16, padding: 16, ...clay },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },

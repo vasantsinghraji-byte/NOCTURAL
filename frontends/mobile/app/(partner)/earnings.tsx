@@ -8,7 +8,8 @@ import { inr, problem } from '@/lib/market';
 import { Note, Seg, Title } from '@/lib/marketUI';
 import { PayoutsCard } from '@/lib/payoutsCard';
 import { useTabBarSpace } from '@/lib/PillTabBar';
-import { C, F, clay, ui } from '@/lib/theme';
+import { C, F, R, clay, depth, ui } from '@/lib/theme';
+import { BrandGradient } from '@/lib/BrandHeader';
 
 type Span = '7' | '30' | '90';
 const SPANS: Array<{ value: Span; label: string }> = [{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }];
@@ -44,6 +45,7 @@ export default function StoreMoney() {
         {!data || !t ? <ActivityIndicator color={C.brand} /> : (
           <>
             <View style={s.hero} accessible accessibilityLabel={`You earned ${inr(t.payout)} from ${t.orders} orders`}>
+              <BrandGradient radius={R.xl} />
               <Text style={s.heroLabel}>You earned</Text>
               <Text style={s.heroValue}>{inr(t.payout)}</Text>
               <Text style={s.heroSub}>from {t.orders} delivered order{t.orders === 1 ? '' : 's'}</Text>
@@ -104,11 +106,11 @@ function Stat({ label, value, note }: { label: string; value: string; note: stri
 }
 
 const s = StyleSheet.create({
-  title: { fontFamily: F.display, fontSize: 28, color: C.ink },
-  hero: { backgroundColor: C.night, borderRadius: 16, padding: 18, gap: 2 },
-  heroLabel: { fontFamily: F.semi, fontSize: 14, color: C.onNightMuted },
-  heroValue: { fontFamily: F.displayHeavy, fontSize: 36, color: C.onNight },
-  heroSub: { fontFamily: F.medium, fontSize: 13, color: C.onNightMuted },
+  title: { fontFamily: F.displayHeavy, fontSize: 30, color: C.ink, letterSpacing: -0.8 },
+  hero: { backgroundColor: C.brand, borderRadius: R.xl, padding: 20, paddingBottom: 30, gap: 2, overflow: 'hidden', ...depth.raised },
+  heroLabel: { fontFamily: F.semi, fontSize: 14, color: C.onHeaderMuted },
+  heroValue: { fontFamily: F.displayHeavy, fontSize: 42, lineHeight: 46, letterSpacing: -1.2, color: C.onHeader },
+  heroSub: { fontFamily: F.medium, fontSize: 13, color: C.onHeaderMuted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   stat: { flexBasis: '47%', flexGrow: 1, backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 2, ...clay },
   statLabel: { fontFamily: F.bold, fontSize: 13, color: C.inkSoft },
@@ -117,7 +119,7 @@ const s = StyleSheet.create({
   chart: { backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 8, ...clay },
   bars: { height: 120, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barSlot: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  bar: { backgroundColor: C.brand, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  bar: { backgroundColor: C.brand, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   axisText: { fontFamily: F.medium, fontSize: 11, color: C.muted },
   order: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, padding: 14, ...clay },
