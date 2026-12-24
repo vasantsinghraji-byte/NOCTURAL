@@ -527,7 +527,8 @@ function WhenOption({ icon: Icon, title, sub, onPress, disabled }: { icon: Lucid
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mapBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
+  // Height + aspectRatio, not width: a width makes PressScale grow the button to the row's height.
+  mapBtn: { height: 52, aspectRatio: 1, borderRadius: 26, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
   etaLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   etaLabel: { fontFamily: F.bold, fontSize: 11.5, letterSpacing: 1, color: C.onHeaderMuted },
   eta: { fontFamily: F.displayHeavy, fontSize: 36, lineHeight: 40, letterSpacing: -1, color: C.onHeader, marginTop: 2 },
