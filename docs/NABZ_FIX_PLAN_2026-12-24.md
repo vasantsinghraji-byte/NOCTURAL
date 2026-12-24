@@ -5,7 +5,7 @@ Sources:
 - *NABZ Flow Review and Backend Readiness, 24 Dec 2026*: 12 design decisions (D01–D12) and 9 backend gates (G01–G09), from a review of a web prototype.
 - Product decision of 24 Dec 2026: stuck home visits auto-close after 3 days.
 
-Status: **plan only; no code changed yet.**
+Status: **Phases 1–4 implemented and committed (24 Dec 2026); Phase 5 (staging deploy, APK build, device retest) in progress.** See section 7 for where the build differs from this plan.
 
 ## 1. Root causes (checked in the code)
 
@@ -169,3 +169,12 @@ Suggested later batch, after Phases 1–5:
 | 3 Large text and layout | medium | next build |
 | 4 Wording and stuck visits | small–medium | next build + staging API |
 | 5 Release and retest | build ~40 min | when you say test |
+
+## 7. Implementation notes (where the build differs from the plan)
+
+| Phase | Commit | Note |
+|---|---|---|
+| 1 | 993b811 | As planned. Uploads send `{ name, type, bytes() }` (not an expo-file-system `File`), because Expo's FormData keeps a plain object as-is and its fetch labels the part with our name and type. That way the server's type check doesn't depend on how Expo guesses a file's type. Screens keep their own plain error line when the offline bar also shows; it now offers the retry instead of an exception. |
+| 2 | f59072b | As planned. `useCart()` keeps its API, so search and product pages needed no change. The Pharmacy tab follows a store opened elsewhere, and fills in its details from the storefront. |
+| 3 | f1a8c45 | **The footer stays fixed.** It doesn't move into the scroll at very large text; instead `BottomSheet` is capped at the screen height and the cart list shrinks and scrolls. That keeps the pay button visible above the navigation bar at every text size, for every sheet. **The offline bar is dark** (ink, with amber accents), so status icons read over it on any screen. |
+| 4 | 8551ef4 | **No automatic strike or goodwill credit** on auto-closed no-shows: a strike can auto-pause a shop, and a partner who visited but didn't tap done shouldn't be penalised without a person looking. The desk can still use the existing NO_SHOW decision for that. A prepaid plan's refund is issued when the plan settles (no sessions left open), as for every cancellation. |
