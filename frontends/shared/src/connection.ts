@@ -26,6 +26,11 @@ export class Connection {
     return () => { this.listeners.delete(l); };
   }
 
+  /** Calls `fn` each time the connection comes back after being lost (to reload what failed). */
+  onReconnect(fn: () => void): () => void {
+    return this.subscribe((online) => { if (online) fn(); });
+  }
+
   /** fetch that reports whether the server answered. Errors are passed on unchanged. */
   trackFetch(base: typeof fetch): typeof fetch {
     return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {

@@ -53,3 +53,18 @@ test('the recheck pings only while offline, and stops', () => {
   stop();
   assert.equal(cleared, true);
 });
+
+test('onReconnect fires only when the connection comes back, not while it stays up', () => {
+  const c = new Connection();
+  let calls = 0;
+  const stop = c.onReconnect(() => { calls += 1; });
+  c.set(true);
+  assert.equal(calls, 0);
+  c.set(false);
+  assert.equal(calls, 0);
+  c.set(true);
+  assert.equal(calls, 1);
+  stop();
+  c.set(false); c.set(true);
+  assert.equal(calls, 1);
+});

@@ -10,7 +10,7 @@ import {
   Activity, CalendarClock, ChevronDown, ChevronRight, Clock, Crown, FlaskConical, LayoutGrid, Map as MapIcon, MapPin as MapPinIcon, PackageCheck, Pill,
   RotateCcw, Search, ShieldCheck, Syringe, Truck, X, Zap, type LucideIcon
 } from 'lucide-react-native';
-import type { CareBooking, CareService, HomeBanner, HomeFeed, PharmacyOrder, PharmacyVendor } from '@medrush/shared';
+import { connection, type CareBooking, type CareService, type HomeBanner, type HomeFeed, type PharmacyOrder, type PharmacyVendor } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
@@ -103,17 +103,22 @@ function BookHome() {
   const [error, setError] = useState<string | null>(null);
   const [orders, setOrders] = useState<PharmacyOrder[]>([]);
 
+  // Reload when the connection comes back, so starting offline does not leave
+  // Home empty with a stale "Can't reach Nabz" until the app restarts.
+  const [reload, setReload] = useState(0);
+  useEffect(() => connection.onReconnect(() => { storesLoadedFor.current = null; setReload((n) => n + 1); }), []);
+
   useEffect(() => {
-    api.listCareServices().then((r) => setServices(r.services)).catch((e) => { setServices([]); setError(describeNetworkError(e)); });
+    api.listCareServices().then((r) => { setServices(r.services); setError(null); }).catch((e) => { setServices((cur) => cur ?? []); setError(describeNetworkError(e)); });
     api.getHomeFeed().then(setFeed).catch(() => undefined);
-  }, []);
+  }, [reload]);
 
   // Upcoming visit + "book again" (refresh whenever Home comes into focus).
   useFocusEffect(useCallback(() => {
     if (session?.kind !== 'patient') { setVisits([]); return; }
     api.getMyCareBookings().then((r) => setVisits(r.data || r.bookings || [])).catch(() => undefined);
     api.getMyOrders({ status: 'DELIVERED', limit: 5 }).then((r) => setOrders(r.orders || [])).catch(() => undefined);
-  }, [session?.kind]));
+  }, [session?.kind, reload]));
 
   // Stores near me (reload only after moving ~1 km) + staff online (every 20 s).
   useEffect(() => {
@@ -127,7 +132,7 @@ function BookHome() {
     loadStaff();
     const tm = setInterval(loadStaff, 20_000);
     return () => clearInterval(tm);
-  }, [point]);
+  }, [point, reload]);
 
   const nursing = useMemo(() => (services || []).filter((s) => s.category !== 'PACKAGE'), [services]);
   const packages = useMemo(() => (services || []).filter((s) => s.category === 'PACKAGE'), [services]);
