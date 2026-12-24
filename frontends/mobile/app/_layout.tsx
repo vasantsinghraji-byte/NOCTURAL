@@ -17,7 +17,7 @@ import { LoadingScreen } from '@/lib/LoadingScreen';
 import { EasyModeProvider } from '@/lib/easyMode';
 import { LiveProvider } from '@/lib/live';
 import { C, F, IS_DARK } from '@/lib/theme';
-import { OfflineBanner } from '@/lib/OfflineBanner';
+import { OfflineArea } from '@/lib/OfflineBanner';
 import { BrandGradient, LightStatusBar } from '@/lib/BrandHeader';
 
 /** Native headers (Sign in, Permissions, Join Nabz Partner) on the logo gradient like the rest of the app. */
@@ -51,6 +51,7 @@ export default function RootLayout() {
               screen, so a scrolling form keeps the focused field above the keyboard.
               iOS screens keep their own KeyboardAvoidingView; sheets (their own window)
               wrap themselves (lib/keyboardGuard.test.ts). */}
+          <OfflineArea>
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
           <Stack
             screenOptions={{
@@ -108,7 +109,7 @@ export default function RootLayout() {
             <Stack.Screen name="verification" options={{ headerShown: false }} />
           </Stack>
           </KeyboardAvoidingView>
-          <OfflineBanner />
+          </OfflineArea>
           <DialogHost />
           </LiveProvider>
           </EasyModeProvider>

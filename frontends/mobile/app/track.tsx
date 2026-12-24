@@ -137,7 +137,7 @@ export default function Track() {
   if (!tracking || searching || noStaff) {
     return (
       <View style={styles.findScreen}>
-        <StatusBar style="light" />
+        <StatusBar style={IS_DARK ? 'light' : 'dark'} />{/* pale background */}
         <Pressable style={[styles.backDark, { top: insets.top + 10 }]} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeft size={22} color={C.onNight} />
         </Pressable>

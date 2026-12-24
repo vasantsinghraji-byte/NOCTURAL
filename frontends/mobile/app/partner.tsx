@@ -6,7 +6,7 @@ import { Bike, FlaskConical, IndianRupee, ShieldCheck, Stethoscope, Store, Walle
 import { homeForRole, useAuth } from '@/lib/auth';
 import { Wordmark } from '@/lib/Brand';
 import { PressScale, Rise } from '@/lib/motion';
-import { C, F } from '@/lib/theme';
+import { C, F, IS_DARK } from '@/lib/theme';
 
 const ROLES: Array<{ icon: LucideIcon; title: string; line: string }> = [
   { icon: Stethoscope, title: 'Nurses & physios', line: 'Go online, get visit requests nearby, earn per visit' },
@@ -23,7 +23,7 @@ export default function PartnerWelcome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style={IS_DARK ? 'light' : 'dark'} />{/* pale background */}
       <View style={[styles.orb, { top: -130, left: -80 }]} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>
         <Wordmark size={24} suffix="Partner" />

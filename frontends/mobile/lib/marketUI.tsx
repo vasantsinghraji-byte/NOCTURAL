@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { FormScrollView } from './FormScrollView';
 import { Text } from '@/lib/T';
 import { router } from 'expo-router';
@@ -392,12 +392,14 @@ export function PlaceCard({ saved, place, onChange, onLocate, locating, signedIn
 /** Slide-up sheet with a title. */
 export function BottomSheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const drag = useSheetDrag(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Pressable style={{ flex: 1, backgroundColor: C.overlay }} onPress={onClose} accessibilityLabel="Close" />
-      <Animated.View onLayout={drag.onLayout} style={[{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12 }, drag.style]}>
+      {/* Never taller than the screen (large text): a ScrollView child with flexShrink scrolls, the rest stays visible. */}
+      <Animated.View onLayout={drag.onLayout} style={[{ backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 20 + insets.bottom, gap: 12, maxHeight: height - insets.top - 8 }, drag.style]}>
         <SheetHandle drag={drag}><Title size={20}>{title}</Title></SheetHandle>
         {children}
       </Animated.View>

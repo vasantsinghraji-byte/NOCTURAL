@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { gridColumns, isLargeText, nameLines, tileMaxWidth } from '@/lib/textScale';
 import { etaShort } from '@/lib/eta';
 import { Text } from '@/lib/T';
 import {
@@ -57,6 +58,10 @@ export default function Pharmacy() {
   const params = useLocalSearchParams<{ refill?: string; store?: string; add?: string; openCart?: string }>();
   const [refillId, setRefillId] = useState<string | null>(null);
   const tabSpace = useTabBarSpace();
+  // Large text (Android font size): fewer grid columns instead of cut medicine names (lib/textScale.ts).
+  const { width: winWidth, fontScale } = useWindowDimensions();
+  const cols = gridColumns(fontScale, winWidth);
+  const largeText = isLargeText(fontScale);
   const { session } = useAuth();
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [address, setAddress] = useState({ line1: '', pincode: '' });
@@ -499,23 +504,24 @@ export default function Pharmacy() {
           </View>
         ) : undefined}
         keyExtractor={(it) => it.inventoryId}
-        numColumns={3}
-        columnWrapperStyle={{ gap: 8 }}
+        key={`grid-${cols}`}
+        numColumns={cols}
+        columnWrapperStyle={cols > 1 ? { gap: 8 } : undefined}
         contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 4, gap: 8, paddingBottom: tabSpace + (cartCount > 0 ? 72 : 0) }}
         ListEmptyComponent={<Text style={[styles.muted, { padding: 16 }]}>{items.length ? 'Nothing on this shelf right now.' : active ? 'This pharmacy has no medicines listed yet.' : 'No pharmacy delivers here yet.'}</Text>}
         renderItem={({ item: it }) => {
           const off = it.mrp > it.sellingPrice ? Math.round(((it.mrp - it.sellingPrice) / it.mrp) * 100) : 0;
           const qty = cart[it.medicine._id] || 0;
           return (
-            <FadeInView duration={220} style={styles.tile}>
+            <FadeInView duration={220} style={[styles.tile, { maxWidth: tileMaxWidth(cols) }]}>
               <Pressable onPress={() => openProduct(it.medicine._id)} accessibilityRole="button" accessibilityLabel={`${it.medicine.name}, ${inr(it.sellingPrice)}. Open details`} style={{ gap: 3 }}>
               <View style={styles.tileImage}>
                 <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} height={76} style={StyleSheet.absoluteFill} />
                 {off >= 5 ? <Text style={styles.off}>{off}% OFF</Text> : null}
                 {it.medicine.requiresPrescription ? <Text style={styles.rxTag}>Rx</Text> : null}
               </View>
-              <Text style={styles.tileName} numberOfLines={2}>{it.medicine.name}</Text>
-              <Text style={styles.tileMeta} numberOfLines={1}>{it.medicine.packSize || it.medicine.form}</Text>
+              <Text style={styles.tileName} numberOfLines={nameLines(cols)}>{it.medicine.name}</Text>
+              <Text style={styles.tileMeta} numberOfLines={cols >= 3 ? 2 : undefined}>{it.medicine.packSize || it.medicine.form}</Text>
               {it.inStock && fewLeft(it.maxQty) ? <Text style={styles.fewLeft}>{fewLeft(it.maxQty)}</Text> : null}
               </Pressable>
               <View style={{ marginTop: 'auto', gap: 6 }}>
@@ -542,12 +548,12 @@ export default function Pharmacy() {
           {toFree > 0 ? (
             <View style={styles.nudge}>
               <Truck size={14} color={C.mint} />
-              <Text style={styles.nudgeText} numberOfLines={1}>Add {inr(toFree)} more for free delivery</Text>
+              <Text style={styles.nudgeText}>Add {inr(toFree)} more for free delivery</Text>
             </View>
           ) : quote && quote.deliveryFee === 0 ? (
             <View style={styles.nudge}>
               <Truck size={14} color={C.mint} />
-              <Text style={styles.nudgeText} numberOfLines={1}>{quote.breakdown.waiver === 'MEMBER' ? 'Free delivery with Nabz Plus' : 'Free delivery on this order'}</Text>
+              <Text style={styles.nudgeText}>{quote.breakdown.waiver === 'MEMBER' ? 'Free delivery with Nabz Plus' : 'Free delivery on this order'}</Text>
             </View>
           ) : null}
           <Pressable style={({ pressed }) => [styles.cartBar, pressed ? depth.pressed : depth.button]} onPress={() => setCartOpen(true)} accessibilityRole="button"
@@ -564,7 +570,7 @@ export default function Pharmacy() {
       )}
 
       <BottomSheet visible={cartOpen} onClose={() => setCartOpen(false)} title={active ? `Your cart · ${active.name}` : 'Your cart'}>
-        <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: 520, flexShrink: 1 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
           {otherCarts.map((o) => (
             <View key={o.id} style={styles.otherCarts}>
               <Text style={styles.otherCartsText}>You also have {o.units} {o.units === 1 ? 'item' : 'items'} at {o.name}. It stays in its own cart.</Text>
@@ -573,12 +579,12 @@ export default function Pharmacy() {
           ))}
           <View style={styles.group}>
             {cartItems.map((it) => (
-              <View key={it.inventoryId} style={styles.line}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.lineName} numberOfLines={2}>{it.medicine.name}</Text>
+              <View key={it.inventoryId} style={[styles.line, largeText && styles.lineStacked]}>
+                <View style={largeText ? { width: '100%' } : { flex: 1 }}>
+                  <Text style={styles.lineName}>{it.medicine.name}</Text>
                   <Text style={styles.tileMeta}>{it.medicine.packSize || it.medicine.form}</Text>
                 </View>
-                <View style={{ width: 96 }}>
+                <View style={{ width: largeText ? 132 : 96 }}>
                   <AddToCart qty={cart[it.medicine._id]} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} />
                 </View>
                 <Text style={styles.linePrice}>{inr(it.sellingPrice * cart[it.medicine._id])}</Text>
@@ -694,8 +700,8 @@ export default function Pharmacy() {
 function BillRow({ label, value, strong, good }: { label: string; value: string; strong?: boolean; good?: boolean }) {
   return (
     <View style={styles.billRow}>
-      <Text style={strong ? styles.billStrong : styles.billLabel}>{label}</Text>
-      <Text style={[strong ? styles.billStrong : styles.billValue, good && { color: C.mint }]}>{value}</Text>
+      <Text style={[strong ? styles.billStrong : styles.billLabel, { flex: 1 }]}>{label}</Text>
+      <Text style={[strong ? styles.billStrong : styles.billValue, { flexShrink: 0, textAlign: 'right' }, good && { color: C.mint }]}>{value}</Text>
     </View>
   );
 }
@@ -759,6 +765,7 @@ const styles = StyleSheet.create({
   group: { backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 10, ...depth.card },
   groupTitle: { fontFamily: F.bold, fontSize: 15, color: C.ink },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  lineStacked: { flexWrap: 'wrap', justifyContent: 'space-between' },
   lineName: { fontFamily: F.semi, fontSize: 14, color: C.ink },
   linePrice: { fontFamily: F.bold, fontSize: 14, color: C.ink, minWidth: 64, textAlign: 'right' },
   progressWrap: { gap: 8, backgroundColor: C.mintSoft, borderRadius: R.md, padding: 12 },
@@ -778,7 +785,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, paddingLeft: 14, paddingRight: 14, paddingVertical: 12, color: C.ink, fontFamily: F.medium, fontSize: 15 },
   rxRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: R.md, padding: 14, borderWidth: 1, borderColor: C.border },
   rxLink: { color: C.brand, fontFamily: F.bold },
-  placeBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.brand, paddingVertical: 14, paddingHorizontal: 16, borderRadius: R.md, minHeight: 54, justifyContent: 'center' },
-  placeTotal: { color: C.onBrand, fontFamily: F.bold, fontSize: 16, flex: 1 },
+  placeBtn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: C.brand, paddingVertical: 14, paddingHorizontal: 16, borderRadius: R.md, minHeight: 54, justifyContent: 'center' },
+  placeTotal: { color: C.onBrand, fontFamily: F.bold, fontSize: 16, flexGrow: 1, flexShrink: 0 },
   placeText: { color: C.onBrand, fontFamily: F.bold, fontSize: 15 }
 });

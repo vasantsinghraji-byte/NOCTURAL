@@ -26,7 +26,7 @@ export function PasswordInput({ style, ...props }: TextInputProps & { style?: St
     <View style={[styles.box, styles.row, style]}>
       <TextInput {...props} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false}
         placeholderTextColor={props.placeholderTextColor || C.faint} style={[styles.inner, { flex: 1 }]} />
-      <Pressable onPress={() => setVisible((v) => !v)} hitSlop={10} style={styles.eye}
+      <Pressable onPress={() => setVisible((v) => !v)} hitSlop={4} style={styles.eye}
         accessibilityRole="button" accessibilityLabel={visible ? 'Hide password' : 'Show password'}>
         {visible ? <EyeOff size={20} color={C.muted} /> : <Eye size={20} color={C.muted} />}
       </Pressable>
@@ -74,5 +74,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
   inner: { padding: 0, margin: 0, fontSize: 15, color: C.ink, fontFamily: F.medium },
-  eye: { paddingHorizontal: 6, paddingVertical: 2 }
+  // 48x48 real touch area (QA U04: layout bounds, not only hitSlop); negative margins keep the field's size.
+  eye: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginVertical: -12, marginRight: -10 }
 });

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { isLargeText } from './textScale';
 import type { StorefrontItem } from '@medrush/shared';
 import { Text } from '@/lib/T';
 import { MedicineArt } from './MedicineArt';
@@ -11,6 +12,8 @@ export function ProductRow({ item, qty, onAdd, onRemove, onOpen, note }: {
   item: StorefrontItem; qty: number; onAdd: () => void; onRemove: () => void; onOpen: () => void; note?: string;
 }) {
   const m = item.medicine;
+  // Large text: the full name and salt, never cut (medicine identity).
+  const full = isLargeText(useWindowDimensions().fontScale);
   const off = item.mrp > item.sellingPrice ? Math.round(((item.mrp - item.sellingPrice) / item.mrp) * 100) : 0;
   return (
     <View style={s.row}>
@@ -18,8 +21,8 @@ export function ProductRow({ item, qty, onAdd, onRemove, onOpen, note }: {
         accessibilityLabel={`${m.name}, ${inr(item.sellingPrice)}${m.requiresPrescription ? ', prescription needed' : ''}. Open details`}>
         <MedicineArt name={m.name} form={m.form} category={m.category} height={64} style={s.art} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={s.name} numberOfLines={2}>{m.name}</Text>
-          {m.genericName ? <Text style={s.meta} numberOfLines={1}>{m.genericName}</Text> : null}
+          <Text style={s.name} numberOfLines={full ? undefined : 2}>{m.name}</Text>
+          {m.genericName ? <Text style={s.meta} numberOfLines={full ? undefined : 1}>{m.genericName}</Text> : null}
           <View style={s.priceRow}>
             <Text style={s.price}>{inr(item.sellingPrice)}</Text>
             {off >= 5 ? <Text style={s.mrp}>{inr(item.mrp)}</Text> : null}

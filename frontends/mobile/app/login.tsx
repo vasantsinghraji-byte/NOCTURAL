@@ -212,7 +212,7 @@ export default function Login() {
             <View style={styles.labelRow}>
               <Text style={styles.fieldLabel}>Password</Text>
               {!isRegister && (
-                <Pressable onPress={() => router.push('/forgot')} hitSlop={10} accessibilityRole="link">
+                <Pressable onPress={() => router.push('/forgot')} hitSlop={4} style={styles.inlineLinkHit} accessibilityRole="link">
                   <Text style={styles.inlineLink}>Forgot password?</Text>
                 </Pressable>
               )}
@@ -305,6 +305,8 @@ const styles = StyleSheet.create({
   fieldLabel: { fontFamily: F.bold, fontSize: 13, color: C.inkSoft },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   inlineLink: { fontFamily: F.bold, fontSize: 13, color: C.brand },
+  // 48 dp tall real touch area (QA U04); negative margins keep the label row's height.
+  inlineLinkHit: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8, marginVertical: -14, marginRight: -8 },
   submit: { marginTop: 4 },
   altRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingTop: 2 },
   altText: { fontFamily: F.medium, fontSize: 13, color: C.muted }
