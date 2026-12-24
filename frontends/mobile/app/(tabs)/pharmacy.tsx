@@ -276,6 +276,11 @@ export default function Pharmacy() {
   const [cartOpen, setCartOpen] = useState(false);
   // "View cart" on the search or product screen lands here with the cart open.
   useEffect(() => { if (params.openCart && cartCount > 0) setCartOpen(true); }, [params.openCart]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tab stays mounted: an address added meanwhile (Account → Saved addresses) shows when the cart opens.
+  useEffect(() => {
+    if (!cartOpen || session?.kind !== 'patient') return;
+    api.me().then((r) => setSaved(r.patient?.savedAddresses || [])).catch(() => undefined);
+  }, [cartOpen, session?.kind]);
 
   // The delivery fee for this basket from this store (distance-based below the
   // free-delivery amount), refreshed as the cart changes. Signed-in customers only.
