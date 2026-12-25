@@ -17,7 +17,6 @@ import { LoadingScreen } from '@/lib/LoadingScreen';
 import { EasyModeProvider } from '@/lib/easyMode';
 import { LiveProvider } from '@/lib/live';
 import { C, F, IS_DARK } from '@/lib/theme';
-import { IS_PARTNER_APP } from '@/lib/variant';
 import { OfflineArea } from '@/lib/OfflineBanner';
 import { BrandGradient, LightStatusBar } from '@/lib/BrandHeader';
 
@@ -56,7 +55,7 @@ export default function RootLayout() {
           <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
           <Stack
             screenOptions={{
-              headerStyle: { backgroundColor: IS_PARTNER_APP ? C.brand : C.bg },
+              headerStyle: { backgroundColor: C.bg },
               headerBackground: BrandHeaderBackground,
               // Screens start below the gradient bar (not underneath it), on both platforms.
               headerTransparent: false,

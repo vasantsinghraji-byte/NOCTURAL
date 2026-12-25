@@ -13,7 +13,7 @@ import { Wordmark } from '@/lib/Brand';
 import { GoogleButton } from '@/lib/GoogleButton';
 import { PressScale, Rise } from '@/lib/motion';
 import { WelcomeCareCarousel } from '@/lib/WelcomeCareCarousel';
-import { GOOGLE_CONFIGURED, IS_PARTNER_APP } from '@/lib/variant';
+import { GOOGLE_CONFIGURED } from '@/lib/variant';
 import { C, F, IS_DARK, depth } from '@/lib/theme';
 import { BrandGradient } from '@/lib/BrandHeader';
 import { TermsCheckbox } from '@/lib/fields';
@@ -49,7 +49,7 @@ export default function Welcome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={IS_PARTNER_APP || IS_DARK ? 'light' : 'dark'} />
+      <StatusBar style={IS_DARK ? 'light' : 'dark'} />
       <BrandGradient pulse={false} />
 
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>

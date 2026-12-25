@@ -12,7 +12,6 @@ import { useTabBarSpace } from './PillTabBar';
 import { dayShort, fmtTime, fromSaved, inr, usableAddresses, type VisitPlace } from './market';
 import { C, F, IS_DARK, R, depth, ui } from './theme';
 import { Gloss } from './Skeuo';
-import { IS_PARTNER_APP } from './variant';
 import { BrandGradient, BrandHeader, LightStatusBar } from './BrandHeader';
 import { NabzMark } from './Brand';
 
@@ -48,7 +47,7 @@ export function Screen({ children, tabBar = false, header, refreshControl }: { c
 export function TopBar({ title, right, back = true, onBack }: { title?: string; right?: ReactNode; back?: boolean; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.topWrap, IS_PARTNER_APP && depth.raised]}>
+    <View style={s.topWrap}>
       <View style={[s.topBar, { paddingTop: insets.top + 8 }]}>
         <BrandGradient />
         <LightStatusBar />
@@ -416,11 +415,11 @@ export const mk = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  topWrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: IS_PARTNER_APP ? C.brand : C.bg },
+  topWrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: C.bg },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' },
   topTitle: { flex: 1, textAlign: 'center', fontFamily: F.display, fontSize: 19, letterSpacing: -0.3, color: C.onHeader },
   glassBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: R.xl, padding: 20, overflow: 'hidden', backgroundColor: IS_PARTNER_APP ? C.brand : C.brandSoft },
+  hero: { borderRadius: R.xl, padding: 20, overflow: 'hidden', backgroundColor: C.brandSoft },
   eyebrow: { alignSelf: 'flex-start', color: C.onHeaderMuted, fontFamily: F.bold, fontSize: 12, letterSpacing: 1, marginBottom: 6 },
   heroTitle: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 28, lineHeight: 33, letterSpacing: -0.8 },
   heroSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13, lineHeight: 19, marginTop: 6 },

@@ -6,7 +6,6 @@ import { Camera } from 'lucide-react-native';
 import { api, describeNetworkError, getAuthToken } from './api';
 import { appAlert } from './dialog';
 import { C, F } from './theme';
-import { IS_PARTNER_APP } from './variant';
 import { uploadFile } from './upload';
 
 /**
@@ -72,9 +71,8 @@ export function PhotoAvatar({ name, url, size = 60, editable = false, onChange }
 }
 
 const styles = StyleSheet.create({
-  // The partner app sits this on a dark header band; the customer header is light, so it uses mint-soft.
-  img: { backgroundColor: IS_PARTNER_APP ? 'rgba(255,255,255,0.12)' : C.brandSoft },
-  initialBox: { backgroundColor: IS_PARTNER_APP ? 'rgba(255,255,255,0.14)' : C.brandSoft, alignItems: 'center', justifyContent: 'center' },
-  initial: { color: IS_PARTNER_APP ? C.onNight : C.brandSoftInk, fontFamily: F.heavy },
+  img: { backgroundColor: C.brandSoft },
+  initialBox: { backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  initial: { color: C.brandSoftInk, fontFamily: F.heavy },
   badge: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.night }
 });

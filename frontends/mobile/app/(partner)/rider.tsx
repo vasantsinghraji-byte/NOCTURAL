@@ -124,7 +124,7 @@ export default function RiderHome() {
               <Text style={s.onlineTitle}>{online ? 'You’re online' : 'You’re offline'}</Text>
               <Text style={s.onlineSub}>{online ? 'Stores near you can send you orders' : 'Go online to get delivery orders'}</Text>
             </View>
-            {switching ? <ActivityIndicator color={C.onHeader} /> : <Switch value={online} onValueChange={toggle} trackColor={{ true: C.coral, false: 'rgba(255,255,255,0.35)' }} thumbColor="#ffffff" accessibilityLabel="Online" />}
+            {switching ? <ActivityIndicator color={C.onHeader} /> : <Switch value={online} onValueChange={toggle} trackColor={{ true: C.brand, false: C.faint }} thumbColor="#ffffff" accessibilityLabel="Online" />}
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Tile icon={Wallet} label="Today" value={inr(earn?.today.earned ?? 0)} sub={`${earn?.today.drops ?? 0} drops`} />
@@ -230,7 +230,7 @@ const s = StyleSheet.create({
   hello: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 15 },
   name: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 34, marginTop: -10, letterSpacing: -0.6 },
   online: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
-  onlineOn: { backgroundColor: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.55)' },
+  onlineOn: { backgroundColor: C.brandSoft, borderColor: C.brand },
   onlineTitle: { color: C.onHeader, fontFamily: F.bold, fontSize: 16 },
   onlineSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13 },
   tile: { flex: 1, borderRadius: 16, padding: 12, gap: 3, backgroundColor: C.card, ...depth.card },

@@ -308,7 +308,7 @@ export default function StaffHome() {
                 disabled={!online && !!ver && !(ver.id && ver.police && ver.council)}
                 onValueChange={toggleOnline}
                 accessibilityLabel="Visit-me-now requests"
-                trackColor={{ true: C.coral, false: 'rgba(255,255,255,0.35)' }}
+                trackColor={{ true: C.brand, false: C.faint }}
                 thumbColor="#ffffff"
               />
             )}
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   name: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 38, lineHeight: 42, letterSpacing: -0.6 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   online: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, padding: 14, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
-  onlineOn: { backgroundColor: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.55)' },
+  onlineOn: { backgroundColor: C.brandSoft, borderColor: C.brand },
   onlineTitle: { color: C.onHeader, fontFamily: F.bold, fontSize: 15 },
   onlineSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 12 },
   earnRow: { flexDirection: 'row', gap: 8 },

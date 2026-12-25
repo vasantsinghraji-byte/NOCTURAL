@@ -9,7 +9,6 @@ import { C, F, IS_DARK } from './theme';
 import { isHiddenTab } from './partnerTabs';
 import { useEasyMode } from './easyMode';
 import { LiveOrderStrip, STRIP_SPACE, useActiveOrder } from './activeOrder';
-import { IS_PARTNER_APP } from './variant';
 
 /**
  * Bottom tab bar shared by the customer and partner apps: a capsule that
@@ -30,9 +29,7 @@ const PAD = 6;
 const CENTER = 60;
 const LIFT = 28;
 
-const LOOK = IS_PARTNER_APP
-  ? { dock: IS_DARK ? C.cardAlt : C.wine2, border: 'rgba(255,255,255,0.10)', bubble: C.brand, idle: 'rgba(255,255,255,0.62)', active: '#ffffff' }
-  : { dock: C.card, border: C.glassBorder, bubble: C.brandSoft, idle: C.muted, active: IS_DARK ? C.brandSoftInk : C.brand };
+const LOOK = { dock: C.card, border: C.glassBorder, bubble: C.brandSoft, idle: C.muted, active: IS_DARK ? C.brandSoftInk : C.brand };
 
 /** Bottom space a tab screen leaves so its last item clears the dock. */
 export function useTabBarSpace() {
@@ -148,9 +145,7 @@ function CenterButton({ tab, focused, onPress }: { tab: CenterTab; focused: bool
 const s = StyleSheet.create({
   dock: {
     position: 'absolute', left: 14, right: 14, flexDirection: 'row', padding: PAD, borderWidth: 1,
-    boxShadow: IS_PARTNER_APP
-      ? (IS_DARK ? '0 12px 28px rgba(0,0,0,0.6)' : '0 6px 18px -6px rgba(0,0,0,0.28)')
-      : (IS_DARK ? '0 14px 30px -8px rgba(0,0,0,0.7)' : `0 12px 28px -10px rgba(${C.inkRgb},0.22), 0 2px 6px rgba(${C.inkRgb},0.06)`)
+    boxShadow: IS_DARK ? '0 14px 30px -8px rgba(0,0,0,0.7)' : `0 12px 28px -10px rgba(${C.inkRgb},0.22), 0 2px 6px rgba(${C.inkRgb},0.06)`
   },
   bubble: { position: 'absolute', top: PAD, bottom: PAD, left: PAD },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },

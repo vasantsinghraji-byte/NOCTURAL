@@ -83,8 +83,8 @@ export default function StoreToday() {
               <Text style={s.openTitle}>{paused ? 'Paused' : shop.isOpen ? 'Shop is open' : 'Shop is closed'}</Text>
               <Text style={s.openSub}>{statusLine}</Text>
             </View>
-            {switching ? <ActivityIndicator color="#ffffff" /> : (
-              <Switch value={shop.isOpen} onValueChange={setOpen} trackColor={{ true: C.glowA, false: 'rgba(255,255,255,0.35)' }} thumbColor="#ffffff"
+            {switching ? <ActivityIndicator color={C.onHeader} /> : (
+              <Switch value={shop.isOpen} onValueChange={setOpen} trackColor={{ true: C.brand, false: C.faint }} thumbColor="#ffffff"
                 accessibilityLabel={shop.isOpen ? 'Shop open. Double tap to close' : 'Shop closed. Double tap to open'} />
             )}
           </View>
@@ -153,8 +153,8 @@ const s = StyleSheet.create({
   head: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
   hello: { color: C.onHeaderMuted, fontFamily: F.semi, fontSize: 15, marginTop: 4 },
   name: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, marginTop: -10 },
-  open: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: R.lg, padding: 14, backgroundColor: 'rgba(0,0,0,0.16)', borderWidth: 1, borderColor: C.headerGlassBorder },
-  openOn: { borderColor: C.glowA, backgroundColor: C.headerGlass },
+  open: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: R.lg, padding: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  openOn: { borderColor: C.brand, backgroundColor: C.brandSoft },
   openTitle: { color: C.onHeader, fontFamily: F.display, fontSize: 18 },
   openSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13 },
   tile: { flex: 1, borderRadius: R.lg, padding: 12, gap: 3, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },

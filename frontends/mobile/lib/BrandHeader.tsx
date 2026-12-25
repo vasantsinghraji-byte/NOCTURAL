@@ -1,31 +1,14 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { C, R } from './theme';
-import { IS_PARTNER_APP } from './variant';
 import { mixHex } from './color';
 
 export { mixHex };
 
-/**
- * White status-bar icons while a brand header is on screen. Only the focused
- * screen renders it, so going back to (or pushing) a light screen drops the
- * entry and the root's dark icons return.
- */
+/** Kept for callers: both apps' headers sit on the page colour, so the root's theme-matched status-bar icons stay. */
 export function LightStatusBar() {
-  // Nabz headers sit on the page colour: the root's theme-matched icons stay.
-  return IS_PARTNER_APP ? <PartnerLightStatusBar /> : null;
-}
-
-function PartnerLightStatusBar() {
-  const [focused, setFocused] = useState(false);
-  useFocusEffect(useCallback(() => {
-    setFocused(true);
-    return () => setFocused(false);
-  }, []));
-  return focused ? <StatusBar style="light" /> : null;
+  return null;
 }
 
 /**
@@ -48,7 +31,7 @@ export function Scrim(_props: { radius?: number; strength?: number }) {
  * text on either uses C.onHeader. Fills its parent; put it first inside a View.
  */
 export function BrandGradient({ radius = 0 }: { radius?: number; pulse?: boolean }) {
-  const bg = IS_PARTNER_APP ? C.brand : radius ? C.brandSoft : C.bg;
+  const bg = radius ? C.brandSoft : C.bg;
   return <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: bg }]} pointerEvents="none" />;
 }
 
@@ -71,6 +54,6 @@ export function BrandHeader({ children, style, bleed = 0 }: { children: ReactNod
 }
 
 const s = StyleSheet.create({
-  wrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: IS_PARTNER_APP ? C.brand : C.bg },
-  band: { paddingHorizontal: 16, paddingBottom: IS_PARTNER_APP ? 18 : 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' }
+  wrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: C.bg },
+  band: { paddingHorizontal: 16, paddingBottom: 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' }
 });

@@ -1,5 +1,4 @@
 import { Appearance, StyleSheet, type ViewStyle } from 'react-native';
-import { IS_PARTNER_APP } from './variant';
 import { readThemePref } from './themePref';
 
 /**
@@ -22,7 +21,8 @@ type BrandFamily = {
 };
 
 // Contrast: white on brand 4.6:1 (pink) and 5.0:1 (emerald); muted on the page 5.1:1 or more.
-const BRAND: Record<'customer' | 'partner', { light: BrandFamily; dark: BrandFamily }> = {
+// One palette for both apps since the 2026 redesign; the partner app is told apart by its icon and "Partner" label.
+const BRAND: Record<'customer', { light: BrandFamily; dark: BrandFamily }> = {
   customer: {
     light: {
       brand: '#08855c', brandLight: '#2fd39a', brandDark: '#05603f', brandSoft: '#e1f8ef', brandSoftInk: '#05603f', tint: '8,133,92',
@@ -34,21 +34,9 @@ const BRAND: Record<'customer' | 'partner', { light: BrandFamily; dark: BrandFam
       glowA: '#8b7cf6', glowB: '#5ab8ff',
       ink: '#eef1f8', inkSoft: '#cdd3e3', muted: '#9aa3bb', faint: '#46506b', border: '#232d48', bg: '#0a1020', card: '#121a2e', cardAlt: '#1a2340', inkRgb: '0,0,0'
     }
-  },
-  partner: {
-    light: {
-      brand: '#0b7f62', brandLight: '#17b890', brandDark: '#055c47', brandSoft: '#def5ec', brandSoftInk: '#055c47', tint: '6,80,62',
-      glowA: '#b4e43a', glowB: '#0ea5e9',
-      ink: '#0e2420', inkSoft: '#30463f', muted: '#5b6d66', faint: '#bccbc5', border: '#e1ebe7', bg: '#f3f8f6', card: '#ffffff', cardAlt: '#e9f3ef', inkRgb: '14,36,32'
-    },
-    dark: {
-      brand: '#0b7f62', brandLight: '#17b890', brandDark: '#055c47', brandSoft: '#0f2e25', brandSoftInk: '#7fe3c1', tint: '0,0,0',
-      glowA: '#b4e43a', glowB: '#0ea5e9',
-      ink: '#eef6f2', inkSoft: '#cfe0d9', muted: '#9fb4ac', faint: '#4a5c55', border: '#22332d', bg: '#08110e', card: '#111d19', cardAlt: '#182621', inkRgb: '0,0,0'
-    }
   }
 };
-const FAMILY = BRAND[IS_PARTNER_APP ? 'partner' : 'customer'];
+const FAMILY = BRAND.customer;
 
 function palette(b: BrandFamily, dark: boolean) {
   return {
@@ -71,16 +59,16 @@ function palette(b: BrandFamily, dark: boolean) {
     brandText: dark ? b.brandSoftInk : b.brand, // brand-coloured words and outlines on cards and the page
     onBrand: '#ffffff',
     // Primary buttons: navy in light mode, mint in dark (Nabz); the brand colour in Nabz Partner.
-    cta: IS_PARTNER_APP ? b.brand : dark ? b.brandLight : b.ink,
-    onCta: IS_PARTNER_APP ? '#ffffff' : dark ? '#06231a' : '#ffffff',
+    cta: dark ? b.brandLight : b.ink,
+    onCta: dark ? '#06231a' : '#ffffff',
     // Frosted floating surfaces (tab dock, chips over art).
     glass: dark ? 'rgba(18,26,46,0.92)' : 'rgba(255,255,255,0.94)',
     glassBorder: dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,27,61,0.06)',
     // Header and what sits on it: a brand band in Nabz Partner, the page itself in Nabz.
-    onHeader: IS_PARTNER_APP ? '#ffffff' : b.ink,
-    onHeaderMuted: IS_PARTNER_APP ? '#e4f7ef' : b.muted,
-    headerGlass: IS_PARTNER_APP ? 'rgba(255,255,255,0.18)' : b.card,
-    headerGlassBorder: IS_PARTNER_APP ? 'rgba(255,255,255,0.34)' : b.border,
+    onHeader: b.ink,
+    onHeaderMuted: b.muted,
+    headerGlass: b.card,
+    headerGlassBorder: b.border,
     // The pulse dot: live, ETA and offer badges. Ink text on it (4.9:1), never small coral text on white.
     coral: '#ff8a1f',
     coralSoft: dark ? '#3a2210' : '#ffefdf',
@@ -88,9 +76,9 @@ function palette(b: BrandFamily, dark: boolean) {
     plus: '#f2c14e', // Nabz Plus only
     // Tinted feature surfaces (hero and highlight cards, selected states) with ink text.
     night: b.brandSoft,
-    nightAlt: dark ? (IS_PARTNER_APP ? '#173d31' : '#14423a') : IS_PARTNER_APP ? '#c9eedf' : '#c6efdf',
-    wine: IS_PARTNER_APP ? '#06130f' : '#070c1a', // full-screen calls only
-    wine2: IS_PARTNER_APP ? '#0e2420' : '#0f1b3d', // always-dark surfaces (offline bar, Plus card)
+    nightAlt: dark ? '#14423a' : '#c6efdf',
+    wine: '#070c1a', // full-screen calls only
+    wine2: '#0f1b3d', // always-dark surfaces (offline bar, Plus card)
     onNight: b.ink,
     onNightMuted: b.muted,
     tabBar: b.card,
