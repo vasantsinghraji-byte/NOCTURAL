@@ -16,7 +16,8 @@ import { SubstituteCard } from '@/lib/SubstituteCard';
 import { OrderPrescription } from '@/lib/PrescriptionView';
 import { pickAndUploadPrescription, type UploadedPrescription } from '@/lib/prescription';
 import { useActiveOrder } from '@/lib/activeOrder';
-import { C, F, R } from '@/lib/theme';
+import { C, F, IS_DARK, R } from '@/lib/theme';
+import { ScooterArt, SoftBg } from '@/lib/Illustrations';
 import { Celebrate } from '@/lib/Celebrate';
 import { errorText } from '@/lib/errorText';
 
@@ -34,6 +35,47 @@ const STATUS_LABEL: Record<string, string> = {
   PLACED: 'Waiting for the pharmacy', ACCEPTED: 'Accepted', PREPARING: 'Packing', READY_FOR_PICKUP: 'Packed',
   OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REJECTED: 'Cancelled'
 };
+
+// The four steps on the live hero (the full list stays in Progress below).
+const HERO_STEPS = ['Order placed', 'Packed', 'Out for delivery', 'Delivered'];
+const HERO_AT: Record<string, number> = { PLACED: 0, ACCEPTED: 0, PREPARING: 1, READY_FOR_PICKUP: 1, OUT_FOR_DELIVERY: 2, DELIVERED: 3 };
+const HERO_TITLE: Record<string, string> = {
+  PLACED: 'Waiting for the pharmacy', ACCEPTED: 'The pharmacy has your order', PREPARING: 'Packing your medicines',
+  READY_FOR_PICKUP: 'Packed, the rider is coming', OUT_FOR_DELIVERY: 'Your order is on the way!', DELIVERED: 'Delivered. Get well soon!'
+};
+
+/** Live order hero: where it is in words, an honest time, the scooter and four steps. */
+function TrackHero({ order, etaMin }: { order: PharmacyOrder; etaMin: number | null }) {
+  const at = HERO_AT[order.status] ?? 0;
+  const lastMile = order.eta?.lastMileMinutes;
+  const when = order.status === 'DELIVERED' ? 'Thank you for ordering with Nabz'
+    : order.status === 'OUT_FOR_DELIVERY' && lastMile ? `Arriving in about ${lastMile} min`
+      : etaMin ? `Usually about ${etaMin} min after the store accepts` : 'We’ll update this as it moves';
+  return (
+    <View style={styles.hero} accessibilityRole="summary" accessibilityLabel={`${HERO_TITLE[order.status] || order.status}. ${when}. Step ${at + 1} of 4`}>
+      <SoftBg tone="night" dark={IS_DARK} />
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.heroTitle}>{HERO_TITLE[order.status] || order.status}</Text>
+          <Text style={styles.heroSub}>{when}</Text>
+        </View>
+        <ScooterArt width={128} />
+      </View>
+      <View style={styles.steps}>
+        {HERO_STEPS.map((label, i) => (
+          <View key={label} style={styles.step}>
+            <View style={styles.stepTrack}>
+              <View style={[styles.stepLine, { backgroundColor: i === 0 ? 'transparent' : i <= at ? C.brandLight : 'rgba(255,255,255,0.25)' }]} />
+              <View style={[styles.stepDot, i <= at && styles.stepDotOn, i === at && order.status !== 'DELIVERED' && styles.stepDotNow]} />
+              <View style={[styles.stepLine, { backgroundColor: i === HERO_STEPS.length - 1 ? 'transparent' : i < at ? C.brandLight : 'rgba(255,255,255,0.25)' }]} />
+            </View>
+            <Text style={[styles.stepText, i <= at && { color: '#ffffff' }]} numberOfLines={2}>{label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
@@ -143,6 +185,8 @@ function OrderDetail() {
           </View>
         </Card>
       ) : null}
+
+      {!cancelled ? <TrackHero order={order} etaMin={etaMin} /> : null}
 
       <Card style={{ gap: 14 }}>
         <View style={[mk.row, { alignItems: 'flex-start' }]}>
@@ -353,6 +397,17 @@ function AddItemsSheet({ order, vendorId, secondsLeft, onClose, onAdded }: {
 }
 
 const styles = StyleSheet.create({
+  hero: { borderRadius: R.xl, overflow: 'hidden', padding: 18, gap: 14, backgroundColor: '#0f1b3d' },
+  heroTitle: { fontFamily: F.displayHeavy, fontSize: 22, lineHeight: 26, color: '#ffffff', letterSpacing: -0.4 },
+  heroSub: { fontFamily: F.semi, fontSize: 13.5, color: 'rgba(255,255,255,0.82)' },
+  steps: { flexDirection: 'row' },
+  step: { flex: 1, alignItems: 'center', gap: 6 },
+  stepTrack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  stepLine: { flex: 1, height: 3, borderRadius: 2 },
+  stepDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', backgroundColor: 'transparent' },
+  stepDotOn: { backgroundColor: '#34d399', borderColor: '#34d399' },
+  stepDotNow: { width: 18, height: 18, borderRadius: 9, borderWidth: 4, borderColor: 'rgba(52,211,153,0.35)' },
+  stepText: { fontFamily: F.semi, fontSize: 11, lineHeight: 14, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
   timer: { fontFamily: F.heavy, fontSize: 18, color: C.onNight, fontVariant: ['tabular-nums'] },
   codeBox: { width: 48, height: 56, borderRadius: 16, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   codeDigit: { color: C.ink, fontFamily: F.display, fontSize: 26 },

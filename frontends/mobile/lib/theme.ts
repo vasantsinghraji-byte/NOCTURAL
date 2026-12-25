@@ -1,17 +1,16 @@
 import { Appearance, StyleSheet, type ViewStyle } from 'react-native';
 import { IS_PARTNER_APP } from './variant';
+import { readThemePref } from './themePref';
 
 /**
- * Nabz design tokens (2026-12 "bold & vibrant" redesign). Each app has its own
- * family: Nabz is a vivid pulse pink on deep plum ink with sunset-orange and
- * violet glows; Nabz Partner is a rich emerald on deep green ink with sky and
- * lime accents, so the two apps never look alike. Surfaces are crisp white
- * cards with soft coloured shadows on a tinted page; headers are layered
- * "mesh" gradients with a heartbeat line (nabz = pulse). The orange pulse
- * colour is for live and delivery-time badges (ink text on it); green only
- * for savings; gold only for Nabz Plus. Outfit for headings, Manrope for
- * everything else (embedded, see app/_layout.tsx). Follows the phone's
- * light/dark setting at launch.
+ * Nabz design tokens (2026-12 "mint" redesign). Nabz is fresh mint on deep
+ * navy ink with lavender and sky accents: soft lavender-white pages, white
+ * cards with light shadows, navy primary buttons (mint ones in dark mode),
+ * light headers on the page colour and soft 3D illustrations. Dark mode is a
+ * midnight-navy family of its own, not an inversion. Nabz Partner keeps its
+ * emerald family. Outfit for headings, Manrope for everything else (embedded,
+ * see app/_layout.tsx). The theme follows the phone, or the choice saved in
+ * Profile (lib/themePref.ts), and is fixed for the session.
  */
 type BrandFamily = {
   brand: string; brandLight: string; brandDark: string; brandSoft: string; brandSoftInk: string; tint: string;
@@ -26,14 +25,14 @@ type BrandFamily = {
 const BRAND: Record<'customer' | 'partner', { light: BrandFamily; dark: BrandFamily }> = {
   customer: {
     light: {
-      brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#ffe8f0', brandSoftInk: '#a80d47', tint: '200,20,90',
-      glowA: '#ff8a1f', glowB: '#7c3aed',
-      ink: '#1c1230', inkSoft: '#43385a', muted: '#6a6080', faint: '#cbc3d9', border: '#e8e8ee', bg: '#f5f5f8', card: '#ffffff', cardAlt: '#f0f0f4', inkRgb: '28,18,48'
+      brand: '#08855c', brandLight: '#2fd39a', brandDark: '#05603f', brandSoft: '#e1f8ef', brandSoftInk: '#05603f', tint: '8,133,92',
+      glowA: '#8b7cf6', glowB: '#5ab8ff',
+      ink: '#0f1b3d', inkSoft: '#34405f', muted: '#5f6780', faint: '#c7cbdb', border: '#e6e7f0', bg: '#f6f6fb', card: '#ffffff', cardAlt: '#eff0f7', inkRgb: '15,27,61'
     },
     dark: {
-      brand: '#e5175e', brandLight: '#ff4d7e', brandDark: '#a80d47', brandSoft: '#3b1428', brandSoftInk: '#ff9dbc', tint: '0,0,0',
-      glowA: '#ff8a1f', glowB: '#7c3aed',
-      ink: '#f4effa', inkSoft: '#dcd3e8', muted: '#b3a8c4', faint: '#5a4f6b', border: '#2f2640', bg: '#0f0b17', card: '#1a1424', cardAlt: '#241c31', inkRgb: '0,0,0'
+      brand: '#08855c', brandLight: '#34d399', brandDark: '#05603f', brandSoft: '#0f2c27', brandSoftInk: '#5ee6b0', tint: '0,0,0',
+      glowA: '#8b7cf6', glowB: '#5ab8ff',
+      ink: '#eef1f8', inkSoft: '#cdd3e3', muted: '#9aa3bb', faint: '#46506b', border: '#232d48', bg: '#0a1020', card: '#121a2e', cardAlt: '#1a2340', inkRgb: '0,0,0'
     }
   },
   partner: {
@@ -69,12 +68,19 @@ function palette(b: BrandFamily, dark: boolean) {
     brandDark: b.brandDark,
     brandSoft: b.brandSoft,
     brandSoftInk: b.brandSoftInk, // text on brandSoft
+    brandText: dark ? b.brandSoftInk : b.brand, // brand-coloured words and outlines on cards and the page
     onBrand: '#ffffff',
-    // Brand header (logo gradient) and what sits on it.
-    onHeader: '#ffffff',
-    onHeaderMuted: IS_PARTNER_APP ? '#e4f7ef' : '#ffe6ee',
-    headerGlass: 'rgba(255,255,255,0.18)',
-    headerGlassBorder: 'rgba(255,255,255,0.34)',
+    // Primary buttons: navy in light mode, mint in dark (Nabz); the brand colour in Nabz Partner.
+    cta: IS_PARTNER_APP ? b.brand : dark ? b.brandLight : b.ink,
+    onCta: IS_PARTNER_APP ? '#ffffff' : dark ? '#06231a' : '#ffffff',
+    // Frosted floating surfaces (tab dock, chips over art).
+    glass: dark ? 'rgba(18,26,46,0.92)' : 'rgba(255,255,255,0.94)',
+    glassBorder: dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,27,61,0.06)',
+    // Header and what sits on it: a brand band in Nabz Partner, the page itself in Nabz.
+    onHeader: IS_PARTNER_APP ? '#ffffff' : b.ink,
+    onHeaderMuted: IS_PARTNER_APP ? '#e4f7ef' : b.muted,
+    headerGlass: IS_PARTNER_APP ? 'rgba(255,255,255,0.18)' : b.card,
+    headerGlassBorder: IS_PARTNER_APP ? 'rgba(255,255,255,0.34)' : b.border,
     // The pulse dot: live, ETA and offer badges. Ink text on it (4.9:1), never small coral text on white.
     coral: '#ff8a1f',
     coralSoft: dark ? '#3a2210' : '#ffefdf',
@@ -82,9 +88,9 @@ function palette(b: BrandFamily, dark: boolean) {
     plus: '#f2c14e', // Nabz Plus only
     // Tinted feature surfaces (hero and highlight cards, selected states) with ink text.
     night: b.brandSoft,
-    nightAlt: dark ? (IS_PARTNER_APP ? '#173d31' : '#4a1d35') : IS_PARTNER_APP ? '#c9eedf' : '#ffd6e4',
-    wine: IS_PARTNER_APP ? '#06130f' : '#0d0717', // full-screen calls only
-    wine2: IS_PARTNER_APP ? '#0e2420' : '#1c1230', // always-dark surfaces (offline bar, tab dock)
+    nightAlt: dark ? (IS_PARTNER_APP ? '#173d31' : '#14423a') : IS_PARTNER_APP ? '#c9eedf' : '#c6efdf',
+    wine: IS_PARTNER_APP ? '#06130f' : '#070c1a', // full-screen calls only
+    wine2: IS_PARTNER_APP ? '#0e2420' : '#0f1b3d', // always-dark surfaces (offline bar, Plus card)
     onNight: b.ink,
     onNightMuted: b.muted,
     tabBar: b.card,
@@ -97,8 +103,8 @@ function palette(b: BrandFamily, dark: boolean) {
     amberSoft: dark ? '#33240b' : '#fffaeb',
     mint: dark ? '#47cd89' : '#0b7a44', // savings, "free", verified (5.4:1)
     mintSoft: dark ? '#0f2d1f' : '#e7f4ec',
-    violet: dark ? '#b3a8f5' : '#5b4bb7',
-    violetSoft: dark ? '#241f3d' : '#f4f3ff',
+    violet: dark ? '#b3a8f5' : '#5b4bb7', // lavender
+    violetSoft: dark ? '#221f42' : '#efedff',
     sky: dark ? '#84caff' : '#1f6f99',
     skySoft: dark ? '#102a43' : '#e6f0f5',
     gold: dark ? b.brandSoftInk : b.brand, // small accent labels
@@ -108,7 +114,10 @@ function palette(b: BrandFamily, dark: boolean) {
   };
 }
 
-export const IS_DARK = Appearance.getColorScheme() === 'dark';
+// The saved choice (Profile > Theme) wins over the phone's setting; read once, before any style is built.
+const SAVED = readThemePref();
+if (SAVED !== 'system') { try { Appearance.setColorScheme(SAVED); } catch { /* older runtimes: styles still follow SAVED */ } }
+export const IS_DARK = SAVED === 'system' ? Appearance.getColorScheme() === 'dark' : SAVED === 'dark';
 export const C = palette(IS_DARK ? FAMILY.dark : FAMILY.light, IS_DARK);
 
 /**
@@ -130,7 +139,7 @@ export type ArtTone = keyof typeof ART_TONES;
  * bold 20pt+ text). Kept here so Home and any future offer surface match.
  */
 export const OFFER_GRADIENTS = {
-  plus: { from: '#1c1230', to: '#4b2a5e', accent: C.plus },
+  plus: { from: '#0f1b3d', to: '#2b2f6e', accent: C.plus },
   brand: { from: C.brandLight, to: C.brandDark, accent: '#ffffff' },
   mint: { from: '#0b7a44', to: '#13915a', accent: '#ffffff' },
   coral: { from: '#b42318', to: '#d9482b', accent: '#ffffff' }
@@ -262,10 +271,10 @@ export const ui = StyleSheet.create({
     backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.md,
     paddingLeft: 16, paddingRight: 16, paddingVertical: 13, fontSize: 15, color: C.ink, fontFamily: F.medium
   },
-  btn: { backgroundColor: C.brand, minHeight: 50, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, ...depth.button },
-  btnText: { color: C.onBrand, fontFamily: F.bold, fontSize: 15 },
+  btn: { backgroundColor: C.cta, minHeight: 50, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, ...depth.button },
+  btnText: { color: C.onCta, fontFamily: F.bold, fontSize: 15 },
   // Kept for existing screens: the same red primary button as btn.
-  btnDark: { backgroundColor: C.brand, minHeight: 50, borderRadius: R.md, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', ...depth.button },
+  btnDark: { backgroundColor: C.cta, minHeight: 50, borderRadius: R.md, paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', ...depth.button },
   btnOutline: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, borderRadius: R.md, minHeight: 48, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   btnOutlineText: { color: C.brand, fontFamily: F.bold },
   pill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.full, backgroundColor: C.brandSoft },

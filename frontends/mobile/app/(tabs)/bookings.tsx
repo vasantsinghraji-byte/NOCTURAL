@@ -9,7 +9,7 @@ import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { inr } from '@/lib/care';
 import { IconTile, serviceIcon, TONES } from '@/lib/icons';
-import { Bike, CalendarDays, CalendarHeart, FileText, FlaskConical, Lock, Navigation, Star, Store, Stethoscope } from 'lucide-react-native';
+import { Bike, CalendarDays, CalendarHeart, FileText, FlaskConical, Lock, Navigation, RotateCcw, Star, Store, Stethoscope } from 'lucide-react-native';
 import { pickAndUploadPrescription } from '@/lib/prescription';
 import { C, F, R, depth, ui } from '@/lib/theme';
 import { fmtDay, fmtTime } from '@/lib/market';
@@ -123,14 +123,14 @@ export default function Bookings() {
       <BrandHeader bleed={16} style={{ paddingHorizontal: 16, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={styles.mark}><NabzMark size={26} pulse={C.brand} /></View>
-          <Text style={styles.title}>Bookings<Text style={{ color: C.coral }}>.</Text></Text>
+          <Text style={styles.title} accessibilityRole="header">Orders</Text>
           <View style={{ flex: 1 }} />
           <MessagesIcon color={C.onHeader} />
         </View>
         <View style={styles.segment} accessibilityRole="tablist">
           {(['visits', 'orders'] as Tab[]).map((t) => (
             <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.segBtn, tab === t && styles.segOn]}>
-              <Text style={[styles.segText, tab === t && { color: C.brand }]}>{t === 'visits' ? 'Staff visits' : 'Medicine orders'}</Text>
+              <Text style={[styles.segText, tab === t && { color: C.onCta }]}>{t === 'visits' ? 'Staff visits' : 'Medicine orders'}</Text>
             </Pressable>
           ))}
         </View>
@@ -235,6 +235,12 @@ export default function Bookings() {
                     : [...(o.timeline || [])].reverse().find((t) => t.note && /moved to/i.test(t.note))?.note;
                   return why ? <Text style={[ui.muted, { color: ['CANCELLED', 'REJECTED'].includes(o.status) ? C.brandDark : C.inkSoft }]}>{why}</Text> : null;
                 })()}
+                {o.status === 'DELIVERED' && o.fulfilment !== 'STAFF_PICKUP' && reorderable(o) ? (
+                  <Pressable style={[styles.reorder, { marginTop: 6 }]} onPress={() => reorder(o)} accessibilityRole="button" accessibilityLabel={`Reorder ${o.orderNumber}`}>
+                    <RotateCcw size={14} color={C.onCta} />
+                    <Text style={styles.reorderText}>Reorder</Text>
+                  </Pressable>
+                ) : null}
                 {o.status === 'DELIVERED' && o.fulfilment !== 'STAFF_PICKUP' && (
                   refillOrders.has(o._id)
                     ? <Text style={[ui.muted, { color: C.mint, fontFamily: F.bold }]}>Refill reminder on</Text>
@@ -306,6 +312,17 @@ export default function Bookings() {
   );
 }
 
+/** The order's medicines that can go straight back in a cart (prescription ones need a fresh upload). */
+function reorderIds(o: PharmacyOrder): string[] {
+  return o.items.filter((it) => it.status !== 'UNAVAILABLE' && !it.requiresPrescription).map((it) => String(it.medicine));
+}
+const reorderable = (o: PharmacyOrder) => !!vendorId(o) && reorderIds(o).length > 0;
+const vendorId = (o: PharmacyOrder) => (typeof o.vendor === 'string' ? o.vendor : o.vendor?._id) || '';
+/** Same store, same medicines (one of each; change amounts in the cart). Anything sold out since is flagged at checkout. */
+function reorder(o: PharmacyOrder) {
+  router.push({ pathname: '/pharmacy', params: { store: vendorId(o), add: reorderIds(o).join(','), openCart: String(Date.now()) } });
+}
+
 function Empty({ text }: { text: string }) {
   return <View style={[ui.card, { alignItems: 'center' }]}><IconTile icon={CalendarDays} size={56} /><Text style={[ui.muted, { marginTop: 6 }]}>{text}</Text></View>;
 }
@@ -319,14 +336,16 @@ const VISIT_STATUS: Record<string, string> = {
 const styles = StyleSheet.create({
   shortcut: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
   shortcutText: { fontFamily: F.bold, fontSize: 14, color: C.ink },
-  title: { fontSize: 32, fontFamily: F.displayHeavy, color: C.onHeader, letterSpacing: -0.6 },
+  title: { fontSize: 28, fontFamily: F.displayHeavy, color: C.onHeader, letterSpacing: -0.6 },
   mark: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
   overlay: { flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' },
   sheet: { backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 34, gap: 10 },
-  segment: { flexDirection: 'row', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, borderRadius: 14, padding: 4 },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
-  segOn: { backgroundColor: '#ffffff', boxShadow: '0 6px 12px -6px rgba(0,0,0,0.35)' },
-  segText: { fontFamily: F.bold, color: C.onHeader, fontSize: 13 },
+  reorder: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.cta, borderRadius: R.full, paddingHorizontal: 14, paddingVertical: 8 },
+  reorderText: { fontFamily: F.bold, fontSize: 13, color: C.onCta },
+  segment: { flexDirection: 'row', backgroundColor: C.cardAlt, borderRadius: R.full, padding: 4 },
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: R.full, alignItems: 'center' },
+  segOn: { backgroundColor: C.cta, ...depth.button },
+  segText: { fontFamily: F.bold, color: C.inkSoft, fontSize: 13 },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, borderRadius: R.lg, padding: 14, backgroundColor: C.card, ...depth.card },
   rxNote: { gap: 8, marginTop: 6, padding: 10, borderRadius: 12, backgroundColor: C.brandSoft },
   rxBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.brand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

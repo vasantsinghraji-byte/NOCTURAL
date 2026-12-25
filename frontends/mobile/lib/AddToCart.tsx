@@ -44,7 +44,7 @@ export function AddToCart({ qty, name, onAdd, onRemove, disabled, size = 'md', s
         <Pressable onPress={onAdd} disabled={disabled} accessibilityRole="button" accessibilityLabel={`Add ${name}`} accessibilityState={{ disabled: !!disabled }}
           hitSlop={sm ? 6 : undefined} style={({ pressed }) => [s.add, sm && s.addSm, { minHeight: h }, pressed && s.addPressed, disabled && { opacity: 0.5 }]}>
           <Text style={[s.addText, size === 'lg' && { fontSize: 15 }, sm && { fontSize: 12 }]}>ADD</Text>
-          {sm ? <Plus size={11} color={C.brand} strokeWidth={3.2} style={s.addPlus} /> : null}
+          {sm ? <Plus size={11} color={C.brandText} strokeWidth={3.2} style={s.addPlus} /> : null}
         </Pressable>
       </View>
     );
@@ -72,12 +72,12 @@ export function AddToCartPlaceholder({ size = 'md' }: { size?: 'md' | 'lg' }) {
 }
 
 const s = StyleSheet.create({
-  add: { borderRadius: R.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, boxShadow: `0 1px 3px rgba(${C.inkRgb},0.12)` },
+  add: { borderRadius: R.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.brandText, backgroundColor: C.card, boxShadow: `0 1px 3px rgba(${C.inkRgb},0.12)` },
   addSm: { flexDirection: 'row', gap: 2, paddingHorizontal: 10, borderWidth: 1, borderRadius: 10, backgroundColor: C.card, boxShadow: `0 1px 4px rgba(${C.inkRgb},0.18)` },
   addPlus: { marginTop: -1 },
   stepperSm: { borderRadius: 10, minWidth: 76 },
   addPressed: { backgroundColor: C.brandSoft, boxShadow: 'none', transform: [{ scale: 0.97 }] },
-  addText: { color: C.brand, fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.6 },
+  addText: { color: C.brandText, fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.6 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: R.sm, backgroundColor: C.brand, ...depth.button },
   btn: { width: 36, alignItems: 'center', justifyContent: 'center' },
   qty: { color: C.onBrand, fontFamily: F.bold, fontSize: 14, minWidth: 18, textAlign: 'center' }

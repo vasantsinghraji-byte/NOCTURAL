@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import { etaLong, etaShort } from '@/lib/eta';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { etaShort } from '@/lib/eta';
 import { isStaleVisit } from '@/lib/activeItems';
 import { Text } from '@/lib/T';
 import * as SecureStore from 'expo-secure-store';
 import { useTabBarSpace } from '@/lib/PillTabBar';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  Activity, CalendarClock, ChevronDown, ChevronRight, Clock, Crown, FlaskConical, LayoutGrid, Map as MapIcon, MapPin as MapPinIcon, PackageCheck, Pill,
-  RotateCcw, Search, ShieldCheck, Syringe, Truck, X, Zap, type LucideIcon
+  ArrowRight, CalendarClock, ChevronDown, ChevronRight, Crown, FlaskConical, LayoutGrid, Map as MapIcon, MapPin as MapPinIcon, PackageCheck, Pill,
+  RotateCcw, Search, ShieldCheck, Truck, X, Zap, type LucideIcon
 } from 'lucide-react-native';
 import { connection, type CareBooking, type CareService, type HomeBanner, type HomeFeed, type PharmacyOrder, type PharmacyVendor, type StorefrontItem } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
@@ -21,11 +22,14 @@ import { IconTile, serviceIcon } from '@/lib/icons';
 import { inr as money } from '@/lib/market';
 import { BottomSheet } from '@/lib/marketUI';
 import { PressScale, Rise, Skeleton } from '@/lib/motion';
-import { C, F, OFFER_GRADIENTS, R, depth, ui } from '@/lib/theme';
-import { BrandHeader, Gradient } from '@/lib/BrandHeader';
-import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
+import { C, F, IS_DARK, OFFER_GRADIENTS, R, depth, ui } from '@/lib/theme';
+import { Gradient } from '@/lib/BrandHeader';
+import { photoUrl } from '@/lib/MedicineArt';
 import { EmbossTile } from '@/lib/Skeuo';
-import { BentoTile } from '@/lib/BentoTile';
+import { NabzMark } from '@/lib/Brand';
+import { MessagesIcon } from '@/lib/MessagesIcon';
+import { ProductCard } from '@/lib/ProductCard';
+import { CategoryArt, ColdFluArt, MedBottleArt, SoftBg, type CategoryKind, type SoftTone } from '@/lib/Illustrations';
 import { appAlert } from '@/lib/dialog';
 import { UpdatesFeed } from '@/lib/updatesFeed';
 import { EasyHome } from '@/lib/EasyHome';
@@ -53,9 +57,10 @@ const STATUS_LINE: Record<string, string> = {
 };
 
 /**
- * Home (Zomato / Blinkit style): address and search up top, a one-line "who's
- * online" with the map a tap away, every nursing service in a grid, then the
- * rest of Nabz as big tiles. Easy mode swaps in the simpler EasyHome.
+ * Home (quick-commerce style): logo, where we deliver and how fast, search,
+ * a swipeable hero with 3D art, medicine and care shortcuts, a seasonal card,
+ * offers, deals and order-again rails, then every home-nursing service.
+ * Easy mode swaps in the simpler EasyHome.
  */
 export default function HomeTab() {
   const { easy } = useEasyMode();
@@ -203,67 +208,96 @@ function BookHome() {
   }
 
   const first = session?.name?.split(' ')[0];
-  // Large text: the three service cards stack instead of squeezing their labels.
-  const stackTiles = useWindowDimensions().fontScale >= 1.3;
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  // Large text: shortcut tiles go two to a row instead of squeezing their labels.
+  const stackTiles = fontScale >= 1.3;
+  const [heroAt, setHeroAt] = useState(0);
+
+  const heroW = width - 36;
+  const heroes: Array<{ key: string; tone: SoftTone; chip: string; title: string; cta: string; art: 'bottle' | CategoryKind; go: () => void }> = [
+    { key: 'meds', tone: 'mint', chip: etaShort(etaMinutes) ? `Get it in ${etaShort(etaMinutes)}` : 'Licensed pharmacies',
+      title: etaMinutes ? `Get your medicines in just ${etaMinutes} mins` : 'Medicines from stores near you', cta: 'Order now', art: 'bottle', go: () => router.push('/pharmacy') },
+    { key: 'care', tone: 'lavender', chip: nearby.count ? `${nearby.count} online near you` : 'Verified professionals',
+      title: 'Nurses and physios at your home', cta: 'Book a visit', art: 'nurse', go: () => setAllOpen(true) },
+    { key: 'lab', tone: 'sky', chip: 'Sample collection at home', title: 'Lab tests without the queue', cta: 'Book a test', art: 'lab', go: () => router.push('/labs') }
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: tabSpace }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: insets.top + 10, paddingBottom: tabSpace }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={() => { if (searchOpen) closeSearch(); }}>
-        {/* Brand header: where, search and who's online, on the logo gradient */}
-        <BrandHeader bleed={18} style={{ paddingHorizontal: 18 }}>
-        <View style={styles.header}>
-          <Pressable onPress={chooseArea} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Delivery to ${area}. Change location`}>
-            <View style={styles.etaLabelRow}>
-              <Clock size={13} color={C.onHeaderMuted} />
-              <Text style={styles.etaLabel}>{first ? `HI ${first.toUpperCase()} · ` : ''}{etaLong(etaMinutes) ? 'DELIVERY IN' : 'DELIVERY'}</Text>
-            </View>
-            <Text style={styles.eta} numberOfLines={1}>{etaLong(etaMinutes) || 'Not in your area yet'}<Text style={{ color: C.coral }}>.</Text></Text>
-            <View style={styles.whereRow}>
-              <MapPinIcon size={15} color={C.onHeader} />
-              <Text style={styles.whereText} numberOfLines={1}>{source === 'live' ? 'Here · ' : ''}{area}</Text>
-              {DEMO_AREA_ENABLED ? <ChevronDown size={16} color={C.onHeader} /> : null}
-              {demoArea ? <View style={styles.demoPill}><Text style={styles.demoPillText}>DEMO</Text></View> : null}
-              {demoArea ? (
-                <Pressable onPress={exitDemo} hitSlop={10} style={styles.exitDemo} accessibilityRole="button" accessibilityLabel="Exit demo area and use my location">
-                  <X size={12} color={C.onHeader} /><Text style={styles.exitDemoText}>Exit demo</Text>
-                </Pressable>
-              ) : null}
-            </View>
+        {/* Logo, messages and profile */}
+        <View style={styles.topRow}>
+          <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Nabz">
+            <NabzMark size={34} pin={C.brand} pulse="#ffffff" />
+            <Text style={styles.logoText}>NABZ</Text>
+          </View>
+          <MessagesIcon color={C.ink} />
+          <Pressable onPress={() => router.push('/account')} style={styles.avatar} accessibilityRole="button" accessibilityLabel="Profile">
+            <Text style={styles.avatarText}>{(first || 'N').charAt(0).toUpperCase()}</Text>
           </Pressable>
-          <PressScale onPress={openMap} style={styles.mapBtn} accessibilityRole="button" accessibilityLabel="See professionals, clinics and pharmacies on the map">
-            <MapIcon size={22} color={C.onHeader} />
-          </PressScale>
         </View>
 
+        {/* Where and how fast */}
+        <View style={styles.whereBar}>
+          <Pressable onPress={chooseArea} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={`Delivering to ${area}. Change location`}>
+            <Text style={styles.whereLabel}>{first ? `Hi ${first} · ` : ''}Delivering to</Text>
+            <View style={styles.whereRow}>
+              <MapPinIcon size={15} color={C.brand} />
+              <Text style={styles.whereText} numberOfLines={1}>{source === 'live' ? 'Here · ' : ''}{area}</Text>
+              {DEMO_AREA_ENABLED ? <ChevronDown size={16} color={C.ink} /> : null}
+            </View>
+          </Pressable>
+          {etaShort(etaMinutes) ? (
+            <View style={styles.etaChip}><Zap size={13} color={C.coralInk} fill={C.coralInk} /><Text style={styles.etaChipText}>{etaShort(etaMinutes)}</Text></View>
+          ) : null}
+          <PressScale onPress={openMap} style={styles.mapBtn} accessibilityRole="button" accessibilityLabel="See professionals, clinics and pharmacies on the map">
+            <MapIcon size={19} color={C.ink} />
+          </PressScale>
+        </View>
+        {demoArea ? (
+          <View style={styles.demoRow}>
+            <View style={styles.demoPill}><Text style={styles.demoPillText}>DEMO AREA</Text></View>
+            <Pressable onPress={exitDemo} hitSlop={10} style={styles.exitDemo} accessibilityRole="button" accessibilityLabel="Exit demo area and use my location">
+              <X size={12} color={C.ink} /><Text style={styles.exitDemoText}>Use my location</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         <View ref={searchRef} style={styles.searchBox} onLayout={measureSearch}>
-          <Search size={18} color={C.muted} />
+          <Search size={19} color={C.muted} />
           <TextInput value={query} onChangeText={(v) => { setQuery(v); setSearchOpen(true); measureSearch(); }} onFocus={() => { measureSearch(); setSearchOpen(true); }}
-            placeholder={lang === 'en' ? SEARCH_HINTS[hint] : t('home.search')} placeholderTextColor={C.muted} style={styles.searchInput} accessibilityLabel="Search services" returnKeyType="search"
+            placeholder={lang === 'en' ? SEARCH_HINTS[hint] : t('home.search')} placeholderTextColor={C.muted} style={styles.searchInput} accessibilityLabel="Search medicines and services" returnKeyType="search"
             onSubmitEditing={() => { if (suggestions[0]) { closeSearch(); setQuery(''); pick(suggestions[0]); } }} />
           {query ? <Pressable hitSlop={10} onPress={() => { setQuery(''); closeSearch(); }} accessibilityRole="button" accessibilityLabel="Clear search"><X size={16} color={C.muted} /></Pressable> : null}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -18 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }}>
-          {[
-            { label: 'All', on: true, go: () => undefined },
-            { label: 'Medicines', go: () => router.push('/pharmacy') },
-            { label: 'Lab tests', go: () => router.push('/labs') },
-            { label: 'Nurse', go: () => setAllOpen(true) },
-            { label: 'Physio', go: () => router.push('/care') }
-          ].map((c) => (
-            <Pressable key={c.label} onPress={c.go} accessibilityRole="button" accessibilityState={{ selected: !!c.on }} style={[styles.chip, c.on && styles.chipOn]}>
-              <Text style={[styles.chipText, c.on && styles.chipTextOn]}>{c.label}</Text>
-            </Pressable>
+        {/* Hero: swipe between medicines, care at home and lab tests */}
+        <ScrollView horizontal pagingEnabled={false} snapToInterval={heroW + 12} decelerationRate="fast" showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -18, marginTop: 16 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 18 }}
+          onMomentumScrollEnd={(e) => setHeroAt(Math.round(e.nativeEvent.contentOffset.x / (heroW + 12)))}>
+          {heroes.map((h) => (
+            <PressScale key={h.key} onPress={h.go} style={[styles.hero, { width: heroW }]} accessibilityRole="button" accessibilityLabel={`${h.title}. ${h.cta}`}>
+              <SoftBg tone={h.tone} dark={IS_DARK} />
+              <View style={{ flex: 1, paddingRight: 4 }}>
+                <View style={styles.heroChip}><Zap size={12} color={C.brand} fill={C.brand} /><Text style={styles.heroChipText} numberOfLines={1}>{h.chip}</Text></View>
+                <Text style={styles.heroTitle} numberOfLines={3}>{h.title}</Text>
+                <View style={styles.heroCta}><Text style={styles.heroCtaText}>{h.cta}</Text><ArrowRight size={16} color={C.onCta} /></View>
+              </View>
+              <View style={styles.heroArt}>{h.art === 'bottle' ? <MedBottleArt size={138} /> : <CategoryArt kind={h.art} size={112} />}</View>
+            </PressScale>
           ))}
         </ScrollView>
-        </BrandHeader>
+        <View style={styles.dots}>
+          {heroes.map((h, i) => <View key={h.key} style={[styles.dot, i === heroAt && styles.dotOn]} />)}
+        </View>
 
         {easySuggest && (
           <Rise delay={40}>
             <View style={styles.easyOffer}>
               <Text style={ui.h3}>Prefer bigger buttons and fewer choices?</Text>
-              <Text style={ui.muted}>Easy mode shows a simple home with large text. You can switch back any time in Account.</Text>
+              <Text style={ui.muted}>Easy mode shows a simple home with large text. You can switch back any time in Profile.</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
                 <PressScale style={[ui.btn, { flex: 1, paddingVertical: 12 }]} onPress={() => setEasy(true)}><Text style={ui.btnText}>Turn On Easy Mode</Text></PressScale>
                 <PressScale style={[ui.btnOutline, { paddingHorizontal: 18, paddingVertical: 12 }]} onPress={dismissSuggestion}><Text style={ui.btnOutlineText}>No Thanks</Text></PressScale>
@@ -299,17 +333,31 @@ function BookHome() {
           </PressScale>
         )}
 
-        <Text style={[styles.sectionTitle, { marginTop: 22, marginBottom: 12 }]}>What do you need?</Text>
-        <View style={styles.bento}>
-          <BentoTile big icon={Pill} label="Pharmacy" sub="Medicines from licensed stores near you" badge={etaShort(etaMinutes)} look="brand" onPress={() => router.push('/pharmacy')} />
-          <View style={[styles.bentoRow, stackTiles && { flexDirection: 'column' }]}>
-            <BentoTile icon={FlaskConical} label="Lab tests" look="teal" stack={stackTiles} onPress={() => router.push('/labs')} />
-            <BentoTile icon={Syringe} label="Nurse at home" look="sunset" stack={stackTiles} badge={nearby.count ? `${nearby.count} online` : undefined} onPress={() => setAllOpen(true)} />
-            <BentoTile icon={Activity} label="Physio & care" look="violet" stack={stackTiles} onPress={() => router.push('/care')} />
-          </View>
+        {/* Shop by need, then care at home */}
+        <View style={[styles.shortcuts, stackTiles && { flexWrap: 'wrap' }]}>
+          {SHOP.map((c) => <Shortcut key={c.label} {...c} wide={stackTiles} onPress={() => router.push({ pathname: '/pharmacy', params: c.shelf ? { shelf: c.shelf } : {} })} />)}
+        </View>
+        <Text style={[styles.sectionTitle, { marginTop: 22, marginBottom: 10 }]}>Care at home</Text>
+        <View style={[styles.shortcuts, stackTiles && { flexWrap: 'wrap' }]}>
+          <Shortcut kind="nurse" tone="peach" label="Nurse at home" badge={nearby.count ? `${nearby.count} online` : undefined} wide={stackTiles} onPress={() => setAllOpen(true)} />
+          <Shortcut kind="physio" tone="lavender" label="Physio & care" wide={stackTiles} onPress={() => router.push('/care')} />
+          <Shortcut kind="lab" tone="sky" label="Lab tests" wide={stackTiles} onPress={() => router.push('/labs')} />
+          <Shortcut kind="rx" tone="mint" label="Medicine refills" wide={stackTiles} onPress={() => router.push('/refills')} />
         </View>
 
-        {/* Offers, right under the service tiles (server sends only offers that are actually live) */}
+        {/* Seasonal shelf */}
+        <PressScale style={styles.season} onPress={() => router.push({ pathname: '/pharmacy', params: { shelf: 'COLD_FLU' } })} accessibilityRole="button" accessibilityLabel="Cold and flu care. Shop now">
+          <SoftBg tone="lavender" dark={IS_DARK} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.newPill}><Text style={styles.newPillText}>THIS SEASON</Text></View>
+            <Text style={styles.seasonTitle}>Stay healthy this winter</Text>
+            <Text style={styles.seasonSub}>Cold & flu care from pharmacies near you</Text>
+            <View style={styles.seasonGo}><ArrowRight size={18} color={C.onCta} /></View>
+          </View>
+          <ColdFluArt width={140} />
+        </PressScale>
+
+        {/* Offers (the server sends only offers that are actually live) */}
         {feed?.banners?.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={292} decelerationRate="fast" style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 12, paddingTop: 20, paddingHorizontal: 18 }}>
             {feed.banners.map((b) => {
@@ -318,14 +366,13 @@ function BookHome() {
               return (
                 <PressScale key={b.id} style={styles.banner} onPress={() => onBanner(b)} accessibilityRole="button" accessibilityLabel={`${b.title}. ${b.subtitle}. ${b.cta}`}>
                   <Gradient from={g.from} to={g.to} radius={R.xl} />
-                  {/* Big faint icon as artwork, bottom right */}
                   <View style={styles.bannerArt} pointerEvents="none"><look.icon size={96} color="#ffffff" strokeWidth={1.4} /></View>
                   <View style={styles.bannerIcon}><look.icon size={18} color={g.accent} /></View>
                   <Text style={styles.bannerTitle}>{b.title}</Text>
                   <Text style={styles.bannerSub} numberOfLines={2}>{b.subtitle}</Text>
                   <View style={styles.bannerCta}>
                     <Text style={styles.bannerCtaText}>{b.cta}</Text>
-                    <ChevronRight size={14} color={C.ink} />
+                    <ChevronRight size={14} color={NAVY} />
                   </View>
                 </PressScale>
               );
@@ -340,12 +387,16 @@ function BookHome() {
                 <Text style={styles.sectionTitle}>Top deals near you</Text>
                 <Text style={ui.muted} numberOfLines={1}>From {deals.storeName.split(' · ')[0]}</Text>
               </View>
-              <Pressable onPress={() => router.push({ pathname: '/pharmacy', params: { store: deals.store } })} hitSlop={10} accessibilityRole="button"><Text style={styles.sectionLink}>See all</Text></Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/pharmacy', params: { store: deals.store } })} hitSlop={10} style={styles.seeAll} accessibilityRole="button">
+                <Text style={styles.sectionLink}>See all</Text><ArrowRight size={15} color={C.brandText} />
+              </Pressable>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 18, paddingVertical: 6 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 18, paddingVertical: 6 }}>
               {deals.items.map((it) => (
-                <ProdCard key={it.inventoryId} name={it.medicine.name} form={it.medicine.form} pack={it.medicine.packSize} image={photoUrl(it.medicine.images)}
-                  price={it.sellingPrice} mrp={it.mrp} onAdd={() => router.push({ pathname: '/pharmacy', params: { store: deals.store, add: it.medicine._id } })} />
+                <ProductCard key={it.inventoryId} id={it.medicine._id} name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} pack={it.medicine.packSize} image={photoUrl(it.medicine.images)}
+                  price={it.sellingPrice} mrp={it.mrp}
+                  onPress={() => router.push({ pathname: '/product/[id]', params: { id: it.medicine._id, store: deals.store, storeName: deals.storeName } })}
+                  onAdd={() => router.push({ pathname: '/pharmacy', params: { store: deals.store, add: it.medicine._id } })} />
               ))}
             </ScrollView>
           </>
@@ -354,12 +405,14 @@ function BookHome() {
         {buyAgain.length > 0 && (
           <>
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Buy again</Text>
-              <Pressable onPress={() => router.push('/pharmacy')} hitSlop={10} accessibilityRole="button"><Text style={styles.sectionLink}>See all</Text></Pressable>
+              <Text style={styles.sectionTitle}>Order again</Text>
+              <Pressable onPress={() => router.push('/pharmacy')} hitSlop={10} style={styles.seeAll} accessibilityRole="button">
+                <Text style={styles.sectionLink}>See all</Text><ArrowRight size={15} color={C.brandText} />
+              </Pressable>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 18, paddingVertical: 6 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 18, paddingVertical: 6 }}>
               {buyAgain.map((m) => (
-                <ProdCard key={m.medicine} name={m.name} form={m.form} pack={m.pack} price={m.price} mrp={m.mrp}
+                <ProductCard key={m.medicine} id={m.medicine} name={m.name} form={m.form} pack={m.pack} price={m.price} mrp={m.mrp}
                   onAdd={() => router.push({ pathname: '/pharmacy', params: { store: m.store, add: m.medicine } })} />
               ))}
             </ScrollView>
@@ -368,8 +421,12 @@ function BookHome() {
 
         {/* Home nursing: everything visible at once, two rows of four */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>Nurse at home</Text>
-          {nursing.length > 0 ? <Pressable onPress={() => setAllOpen(true)} hitSlop={10} accessibilityRole="button"><Text style={styles.sectionLink}>See all</Text></Pressable> : null}
+          <Text style={styles.sectionTitle} numberOfLines={1}>Home nursing</Text>
+          {nursing.length > 0 ? (
+            <Pressable onPress={() => setAllOpen(true)} hitSlop={10} style={styles.seeAll} accessibilityRole="button">
+              <Text style={styles.sectionLink}>See all</Text><ArrowRight size={15} color={C.brandText} />
+            </Pressable>
+          ) : null}
         </View>
         {services === null ? (
           <View style={styles.grid}>
@@ -485,29 +542,27 @@ function ServiceTile({ service, onPress }: { service: CareService; onPress: () =
   );
 }
 
-/** The four big "What do you need?" tiles: embossed icon, label, optional badge. */
-/** A medicine card for the Home rails: photo or drawn pack, discount, price and ADD. */
-function ProdCard({ name, form, pack, image, price, mrp, onAdd }: { name: string; form?: string; pack?: string; image?: string; price: number; mrp?: number; onAdd: () => void }) {
-  const off = mrp && mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+/** Shop-by-need shortcuts (each opens its pharmacy shelf). */
+const SHOP: Array<{ kind: CategoryKind; tone: SoftTone; label: string; shelf?: string }> = [
+  { kind: 'medicines', tone: 'sky', label: 'Medicines' },
+  { kind: 'wellness', tone: 'mint', label: 'Wellness', shelf: 'VITAMINS_SUPPLEMENTS' },
+  { kind: 'essentials', tone: 'peach', label: 'Healthcare essentials', shelf: 'FIRST_AID' },
+  { kind: 'personal', tone: 'lavender', label: 'Personal care', shelf: 'PERSONAL_CARE' }
+];
+const NAVY = '#0f1b3d';
+
+/** A shortcut tile: 3D icon on a soft disc, label underneath, optional badge. */
+function Shortcut({ kind, tone, label, badge, wide, onPress }: { kind: CategoryKind; tone: SoftTone; label: string; badge?: string; wide?: boolean; onPress: () => void }) {
   return (
-    <View style={styles.prod}>
-      <View style={styles.prodImg}>
-        <MedicineArt name={name} form={form} image={image} height={84} style={StyleSheet.absoluteFill} />
-        {off >= 5 ? <Text style={styles.prodOff}>{off}% OFF</Text> : null}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge}` : label}
+      style={({ pressed }) => [styles.shortcut, wide && { flexBasis: '47%' }, pressed && { transform: [{ scale: 0.96 }] }]}>
+      <View style={styles.shortcutDisc}>
+        <SoftBg tone={tone} dark={IS_DARK} />
+        <CategoryArt kind={kind} size={40} />
       </View>
-      <Text style={styles.prodName} numberOfLines={2}>{name}</Text>
-      {pack ? <Text style={styles.prodPack} numberOfLines={1}>{pack}</Text> : null}
-      <View style={styles.prodRow}>
-        <View>
-          <Text style={styles.prodPrice}>{money(price)}</Text>
-          {off >= 5 ? <Text style={styles.prodMrp}>{money(mrp as number)}</Text> : null}
-        </View>
-        <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={`Add ${name}`}
-          style={({ pressed }) => [styles.addBtn, pressed && { transform: [{ scale: 0.95 }] }]}>
-          <Text style={styles.addText}>ADD</Text>
-        </Pressable>
-      </View>
-    </View>
+      <Text style={styles.shortcutText} numberOfLines={2} maxFontSizeMultiplier={1.4}>{label}</Text>
+      {badge ? <View style={styles.shortcutBadge}><Text style={styles.shortcutBadgeText} numberOfLines={1}>{badge}</Text></View> : null}
+    </Pressable>
   );
 }
 
@@ -526,35 +581,48 @@ function WhenOption({ icon: Icon, title, sub, onPress, disabled }: { icon: Lucid
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  logoText: { fontFamily: F.displayHeavy, fontSize: 24, letterSpacing: 0.5, color: C.ink },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.brandSoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.card },
+  avatarText: { fontFamily: F.display, fontSize: 17, color: C.brandSoftInk },
+  whereBar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  whereLabel: { fontFamily: F.semi, fontSize: 12, color: C.muted },
+  whereRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  whereText: { flexShrink: 1, fontFamily: F.bold, fontSize: 15, color: C.ink },
+  etaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.coralSoft, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 6 },
+  etaChipText: { fontFamily: F.heavy, fontSize: 12.5, color: C.coralInk },
   // Height + aspectRatio, not width: a width makes PressScale grow the button to the row's height.
-  mapBtn: { height: 52, aspectRatio: 1, borderRadius: 26, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
-  etaLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  etaLabel: { fontFamily: F.bold, fontSize: 11.5, letterSpacing: 1, color: C.onHeaderMuted },
-  eta: { fontFamily: F.displayHeavy, fontSize: 36, lineHeight: 40, letterSpacing: -1, color: C.onHeader, marginTop: 2 },
-  whereRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
-  whereText: { flexShrink: 1, fontFamily: F.semi, fontSize: 14, color: C.onHeader },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
-  chipOn: { backgroundColor: '#ffffff', borderColor: '#ffffff', boxShadow: '0 6px 12px -6px rgba(0,0,0,0.35)' },
-  chipText: { fontFamily: F.bold, fontSize: 13, color: C.onHeader },
-  chipTextOn: { color: C.brand },
-  bento: { gap: 12 },
-  bentoRow: { flexDirection: 'row', gap: 12 },
-  prod: { width: 132, backgroundColor: C.card, borderRadius: R.lg, padding: 8, ...depth.card },
-  prodImg: { height: 84, borderRadius: R.md, overflow: 'hidden' },
-  prodOff: { position: 'absolute', top: 6, left: 6, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.heavy, fontSize: 10, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.full, overflow: 'hidden' },
-  prodName: { fontFamily: F.bold, fontSize: 13, lineHeight: 17, color: C.ink, marginTop: 8, minHeight: 34 },
-  prodPack: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 2 },
-  prodRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
-  prodPrice: { fontFamily: F.display, fontSize: 16, color: C.ink },
-  prodMrp: { fontFamily: F.medium, fontSize: 11, color: C.muted, textDecorationLine: 'line-through' },
-  addBtn: { borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.brandSoft, borderRadius: R.full, minHeight: 36, minWidth: 64, alignItems: 'center', justifyContent: 'center' },
-  addText: { fontFamily: F.heavy, fontSize: 13, letterSpacing: 0.8, color: C.brandSoftInk },
+  mapBtn: { height: 40, aspectRatio: 1, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...depth.card },
+  demoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  hero: { height: 176, borderRadius: R.xl, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingVertical: 16, backgroundColor: C.brandSoft },
+  heroChip: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: C.glass, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 4, maxWidth: '100%' },
+  heroChipText: { fontFamily: F.bold, fontSize: 11.5, color: C.ink, flexShrink: 1 },
+  heroTitle: { fontFamily: F.displayHeavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.5, color: C.ink, marginTop: 8 },
+  heroCta: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.cta, borderRadius: R.full, paddingHorizontal: 16, paddingVertical: 9, marginTop: 'auto', ...depth.button },
+  heroCtaText: { fontFamily: F.bold, fontSize: 14, color: C.onCta },
+  heroArt: { width: 132, alignItems: 'center', justifyContent: 'center', marginRight: 2 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.faint },
+  dotOn: { width: 18, backgroundColor: C.brand },
+  shortcuts: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  shortcut: { flex: 1, alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: R.lg, paddingVertical: 12, paddingHorizontal: 4, ...depth.card },
+  shortcutDisc: { width: 56, height: 56, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  shortcutText: { fontFamily: F.semi, fontSize: 12, lineHeight: 15, color: C.ink, textAlign: 'center' },
+  shortcutBadge: { position: 'absolute', top: -6, right: -2, backgroundColor: C.brand, borderRadius: R.full, paddingHorizontal: 6, paddingVertical: 2, maxWidth: '90%' },
+  shortcutBadgeText: { color: '#ffffff', fontFamily: F.heavy, fontSize: 9.5 },
+  season: { flexDirection: 'row', alignItems: 'center', borderRadius: R.xl, overflow: 'hidden', padding: 16, paddingRight: 6, marginTop: 22, minHeight: 150 },
+  newPill: { alignSelf: 'flex-start', backgroundColor: '#ffd23f', borderRadius: R.full, paddingHorizontal: 8, paddingVertical: 2 },
+  newPillText: { fontFamily: F.heavy, fontSize: 10, letterSpacing: 0.6, color: NAVY },
+  seasonTitle: { fontFamily: F.displayHeavy, fontSize: 20, lineHeight: 24, color: C.ink, marginTop: 4 },
+  seasonSub: { fontFamily: F.medium, fontSize: 12.5, lineHeight: 17, color: C.inkSoft },
+  seasonGo: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.cta, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   demoPill: { backgroundColor: C.amberSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   demoPillText: { color: C.amber, fontFamily: F.heavy, fontSize: 10, letterSpacing: 1 },
-  exitDemo: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
-  exitDemoText: { color: C.onHeader, fontFamily: F.bold, fontSize: 11 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 18, marginTop: 16, minHeight: 54, ...depth.raised },
+  exitDemo: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
+  exitDemoText: { color: C.ink, fontFamily: F.bold, fontSize: 11 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 18, marginTop: 14, minHeight: 52, borderWidth: 1, borderColor: C.border, ...depth.card },
   searchInput: { flex: 1, paddingVertical: 12, fontFamily: F.medium, fontSize: 15, color: C.ink },
   dropdown: { position: 'absolute', left: 18, right: 18, backgroundColor: C.card, borderRadius: 16, paddingVertical: 6, overflow: 'hidden', ...depth.raised },
   dropRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9 },
@@ -570,8 +638,8 @@ const styles = StyleSheet.create({
   upBtn: { backgroundColor: C.brand, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, ...depth.button },
   upBtnText: { color: C.onBrand, fontFamily: F.heavy, fontSize: 12 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 22, marginBottom: 6 },
-  sectionTitle: { flexShrink: 1, fontFamily: F.display, fontSize: 22, color: C.ink, letterSpacing: -0.5 },
-  sectionLink: { fontFamily: F.bold, fontSize: 14, color: C.brand },
+  sectionTitle: { flexShrink: 1, fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
+  sectionLink: { fontFamily: F.bold, fontSize: 14, color: C.brandText },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
   cell: { width: '25%', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 2, minHeight: 112 },
   tileText: { fontSize: 12.5, lineHeight: 16, fontFamily: F.semi, color: C.ink, textAlign: 'center' },
@@ -584,6 +652,6 @@ const styles = StyleSheet.create({
   bannerTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 26, marginTop: 4, color: '#ffffff', maxWidth: '88%' },
   bannerSub: { fontFamily: F.medium, fontSize: 12.5, lineHeight: 17, color: '#ffffff', opacity: 0.88, maxWidth: '85%' },
   bannerCta: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 'auto', alignSelf: 'flex-start', backgroundColor: '#ffffff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  bannerCtaText: { fontFamily: F.heavy, fontSize: 12, color: C.ink },
+  bannerCtaText: { fontFamily: F.heavy, fontSize: 12, color: NAVY },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, padding: 12, ...depth.card }
 });

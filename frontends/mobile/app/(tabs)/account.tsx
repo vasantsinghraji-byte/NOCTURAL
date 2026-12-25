@@ -1,16 +1,18 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { reloadAppAsync } from 'expo';
 import { Text } from '@/lib/T';
 import { useTabBarSpace } from '@/lib/PillTabBar';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import type { MembershipStatus } from '@medrush/shared';
 import { api, describeNetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { BadgeCheck, Briefcase, CalendarHeart, HeartHandshake, Pill, ChevronRight, Crown, FlaskConical, Gift, Languages, LogOut, MapPin, ShieldCheck, Trash2, Type, UserRound, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Briefcase, CalendarHeart, HeartHandshake, Pill, ChevronRight, Crown, FlaskConical, Gift, Languages, LogOut, MapPin, Moon, Palette, ShieldCheck, Smartphone, Sun, Trash2, Type, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useT } from '@/lib/i18n';
 import { CallMeBack } from '@/lib/CallMeBack';
 import { openTextSizeSettings, useEasyMode } from '@/lib/easyMode';
 import { C, F, R, ui } from '@/lib/theme';
+import { readThemePref, saveThemePref, type ThemePref } from '@/lib/themePref';
 import { BrandHeader } from '@/lib/BrandHeader';
 import { NabzMark } from '@/lib/Brand';
 import { Gloss } from '@/lib/Skeuo';
@@ -79,6 +81,14 @@ export default function Account() {
     if (!on) return;
     router.navigate('/');
     appAlert('Easy mode is on', 'Home now shows a few big buttons, and the tabs at the bottom are larger. Turn it off any time in Account.');
+  }
+  // Theme: saved, then the app reloads once so every screen is drawn in it.
+  const [theme] = useState<ThemePref>(readThemePref);
+  async function chooseTheme(next: ThemePref) {
+    if (next === theme) return;
+    await saveThemePref(next).catch(() => undefined);
+    // Works in release builds too (same bundle, fresh start); the cart and sign-in are kept on the phone.
+    reloadAppAsync('theme').catch(() => appAlert('Theme saved', 'Close Nabz and open it again to see the new look.'));
   }
   const [plus, setPlus] = useState<MembershipStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,6 +199,23 @@ export default function Account() {
 
       <Text style={ui.section}>Settings</Text>
       <Group>
+      <View style={styles.row}>
+        <View style={[styles.rowIcon]}><Palette size={20} color={C.brand} /></View>
+        <View style={{ flex: 1, gap: 8 }}>
+          <Text style={ui.h3}>Theme</Text>
+          <View style={styles.themeSeg} accessibilityRole="radiogroup" accessibilityLabel="Theme">
+            {([['system', 'Phone', Smartphone], ['light', 'Light', Sun], ['dark', 'Dark', Moon]] as const).map(([v, label, Icon]) => {
+              const on = theme === v;
+              return (
+                <Pressable key={v} onPress={() => chooseTheme(v)} style={[styles.themeBtn, on && styles.themeOn]} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${label} theme`}>
+                  <Icon size={15} color={on ? C.onCta : C.inkSoft} />
+                  <Text style={[styles.themeText, on && { color: C.onCta }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
       <Row icon={Languages} title={t('account.language')} desc={t('account.languageDesc')} onPress={() => setLang(lang === 'en' ? 'hi' : 'en')}
         right={<Text style={styles.lang}>{lang === 'en' ? 'English' : 'हिन्दी'}</Text>} />
       <Row icon={ShieldCheck} title="Permissions" desc="Location, notifications, camera" href="/permissions" />
@@ -208,6 +235,10 @@ export default function Account() {
 }
 
 const styles = StyleSheet.create({
+  themeSeg: { flexDirection: 'row', gap: 6, backgroundColor: C.cardAlt, borderRadius: R.full, padding: 4 },
+  themeBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: R.full, paddingVertical: 8 },
+  themeOn: { backgroundColor: C.cta },
+  themeText: { fontFamily: F.bold, fontSize: 13, color: C.inkSoft },
   markRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   mark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
   markText: { fontFamily: F.heavy, fontSize: 20, letterSpacing: -0.6, color: C.onHeader },

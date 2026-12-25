@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, FileText, ShieldCheck, Snowflake, Store } from 'lucide-react-native';
+import { ChevronRight, FileText, Heart, ShieldCheck, Snowflake, Store } from 'lucide-react-native';
+import { toggleWishlist, useSaved } from '@/lib/wishlist';
 import type { StorefrontItem } from '@medrush/shared';
 import { Text } from '@/lib/T';
 import { api, describeNetworkError } from '@/lib/api';
@@ -21,6 +22,7 @@ export default function ProductDetail() {
   const { id, store, storeName } = useLocalSearchParams<{ id: string; store: string; storeName?: string }>();
   const insets = useSafeAreaInsets();
   const { cart, add, remove, count, storeId, selectStore } = useCart();
+  const saved = useSaved(String(id));
   const [items, setItems] = useState<StorefrontItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,10 +73,13 @@ export default function ProductDetail() {
       <TopBar title={storeName ? storeName.split(' · ')[0] : 'Medicine'} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 120 + insets.bottom }}>
         <Rise>
-          <View>
-            <MedicineArt name={m.name} form={m.form} category={m.category} image={photoUrl(m.images)} height={220} style={{ borderRadius: 20 }} />
-            {off >= 5 ? <Text style={s.offBadge}>{off}% OFF</Text> : null}
+          <View style={s.hero}>
+            <MedicineArt name={m.name} form={m.form} category={m.category} image={photoUrl(m.images)} height={240} style={{ borderRadius: R.xl }} />
             {m.requiresPrescription ? <Text style={s.rxBadge}>Rx</Text> : null}
+            <Pressable onPress={() => toggleWishlist(m._id)} hitSlop={8} style={s.heart} accessibilityRole="button"
+              accessibilityState={{ selected: saved }} accessibilityLabel={saved ? `Remove ${m.name} from saved` : `Save ${m.name}`}>
+              <Heart size={20} color={saved ? C.rose : C.ink} fill={saved ? C.rose : 'transparent'} strokeWidth={2.2} />
+            </Pressable>
           </View>
         </Rise>
 
@@ -86,15 +91,15 @@ export default function ProductDetail() {
         </Rise>
 
         <Rise delay={80} style={s.priceCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Text style={s.price}>{inr(item.sellingPrice)}</Text>
-            {off >= 5 ? <Text style={s.mrp}>MRP {inr(item.mrp)}</Text> : null}
-            {off >= 5 ? <Text style={s.save}>Save {inr(item.mrp - item.sellingPrice)}</Text> : null}
+            {off >= 5 ? <Text style={s.mrp}>{inr(item.mrp)}</Text> : null}
+            {off >= 5 ? <View style={s.offChip}><Text style={s.offChipText}>{off}% OFF</Text></View> : null}
           </View>
-          <Text style={s.meta}>Inclusive of all taxes</Text>
-          <View style={s.stockRow}>
-            <Store size={14} color={item.inStock ? C.mint : C.muted} />
-            <Text style={[s.stock, { color: item.inStock ? C.mint : C.muted }]}>{item.inStock ? `In stock at ${storeName || 'this store'}` : 'Out of stock here right now'}</Text>
+          <Text style={s.meta}>{off >= 5 ? `You save ${inr(item.mrp - item.sellingPrice)} · ` : ''}Inclusive of all taxes</Text>
+          <View style={[s.stockChip, !item.inStock && { backgroundColor: C.cardAlt }]}>
+            <Store size={13} color={item.inStock ? C.mint : C.muted} />
+            <Text style={[s.stock, { color: item.inStock ? C.mint : C.muted }]}>{item.inStock ? `In stock at ${storeName ? storeName.split(' · ')[0] : 'this store'}` : 'Out of stock here right now'}</Text>
           </View>
         </Rise>
 
@@ -159,7 +164,7 @@ export default function ProductDetail() {
         {count > 0 ? (
           <Pressable onPress={toCart} style={({ pressed }) => [s.cartBtn, pressed && { opacity: 0.85 }]} accessibilityRole="button" accessibilityLabel={`View cart, ${count} item${count === 1 ? '' : 's'}`}>
             <Text style={s.cartBtnText}>Cart · {count}</Text>
-            <ChevronRight size={16} color={C.onBrand} />
+            <ChevronRight size={16} color={C.onCta} />
           </Pressable>
         ) : null}
       </SlideUp>
@@ -169,26 +174,28 @@ export default function ProductDetail() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  offBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: C.mint, color: '#ffffff', fontFamily: F.bold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
-  rxBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
+  hero: { borderRadius: R.xl, overflow: 'hidden', ...depth.card },
+  heart: { position: 'absolute', top: 12, right: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: C.glass, alignItems: 'center', justifyContent: 'center', ...depth.card },
+  offChip: { backgroundColor: C.mintSoft, borderRadius: R.full, paddingHorizontal: 9, paddingVertical: 3 },
+  offChipText: { fontFamily: F.heavy, fontSize: 12, color: C.mint },
+  stockChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.mintSoft, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 5, marginTop: 6 },
+  rxBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
   title: { fontFamily: F.display, fontSize: 24, lineHeight: 29, color: C.ink },
   meta: { fontFamily: F.medium, fontSize: 13, color: C.muted, lineHeight: 18 },
   salt: { fontFamily: F.medium, fontSize: 14, color: C.inkSoft },
   saltStrong: { fontFamily: F.bold, color: C.ink },
   priceCard: { backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 4, ...depth.card },
-  price: { fontFamily: F.display, fontSize: 26, color: C.ink },
+  price: { fontFamily: F.displayHeavy, fontSize: 28, color: C.ink },
   mrp: { fontFamily: F.medium, fontSize: 14, color: C.muted, textDecorationLine: 'line-through' },
-  save: { fontFamily: F.bold, fontSize: 13, color: C.mint },
-  stockRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   stock: { fontFamily: F.semi, fontSize: 13 },
   note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: C.card, borderRadius: R.md, padding: 12, borderWidth: 1, borderColor: C.border },
   noteText: { flex: 1, fontFamily: F.medium, fontSize: 13, lineHeight: 19, color: C.inkSoft },
   section: { backgroundColor: C.card, borderRadius: R.lg, paddingHorizontal: 14, paddingVertical: 12, gap: 2, ...depth.card },
   sectionTitle: { fontFamily: F.bold, fontSize: 16, color: C.ink, marginBottom: 2 },
   trust: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: C.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, ...depth.raised },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: C.card, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, ...depth.raised },
   barPrice: { fontFamily: F.bold, fontSize: 18, color: C.ink },
   barHint: { fontFamily: F.semi, fontSize: 12, color: C.mint },
-  cartBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: C.brand, borderRadius: R.md, paddingHorizontal: 12, minHeight: 48 },
-  cartBtnText: { color: C.onBrand, fontFamily: F.bold, fontSize: 14 }
+  cartBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: C.cta, borderRadius: R.full, paddingHorizontal: 16, minHeight: 48, ...depth.button },
+  cartBtnText: { color: C.onCta, fontFamily: F.bold, fontSize: 14 }
 });

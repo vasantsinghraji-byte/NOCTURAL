@@ -13,8 +13,8 @@ import { Wordmark } from '@/lib/Brand';
 import { GoogleButton } from '@/lib/GoogleButton';
 import { PressScale, Rise } from '@/lib/motion';
 import { WelcomeCareCarousel } from '@/lib/WelcomeCareCarousel';
-import { GOOGLE_CONFIGURED } from '@/lib/variant';
-import { C, F } from '@/lib/theme';
+import { GOOGLE_CONFIGURED, IS_PARTNER_APP } from '@/lib/variant';
+import { C, F, IS_DARK, depth } from '@/lib/theme';
 import { BrandGradient } from '@/lib/BrandHeader';
 import { TermsCheckbox } from '@/lib/fields';
 
@@ -49,7 +49,7 @@ export default function Welcome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style={IS_PARTNER_APP || IS_DARK ? 'light' : 'dark'} />
       <BrandGradient pulse={false} />
 
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + 20, paddingHorizontal: 22, flexGrow: 1 }}>
@@ -85,7 +85,7 @@ export default function Welcome() {
               the mobile number + password on the sign-in screen. */}
           <PressScale style={[styles.primary, !agreed && { opacity: 0.6 }]} accessibilityRole="button"
             onPress={() => { if (!needTerms()) router.push(methods.phone ? '/phone' : { pathname: '/login', params: { use: 'phone' } }); }}>
-            <Phone size={18} color={C.brandDark} />
+            <Phone size={18} color={C.onCta} />
             <Text style={styles.primaryText}>{methods.phone ? t('welcome.phone') : t('welcome.mobile')}</Text>
           </PressScale>
           {GOOGLE_CONFIGURED && methods.google && (
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lang: { flexDirection: 'row', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, borderRadius: 999, padding: 3 },
   langBtn: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
-  langOn: { backgroundColor: '#ffffff' },
+  langOn: { backgroundColor: C.card },
   langText: { color: C.onHeader, fontFamily: F.bold, fontSize: 12 },
   stage: { height: 230, marginTop: 18, alignItems: 'center', justifyContent: 'center' },
   pinHalo: {
@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
   kicker: { color: C.onHeaderMuted, fontFamily: F.bold, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', marginTop: 14 },
   title: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 52, lineHeight: 54, marginTop: 8, letterSpacing: -1.6 },
   sub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 15, lineHeight: 22, marginTop: 10, maxWidth: 330 },
-  primary: { flexDirection: 'row', gap: 10, backgroundColor: '#ffffff', borderRadius: 999, paddingVertical: 17, minHeight: 58, alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 30px -12px rgba(0,0,0,0.5)' },
-  primaryText: { color: C.brandDark, fontFamily: F.display, fontSize: 17 },
+  primary: { flexDirection: 'row', gap: 10, backgroundColor: C.cta, borderRadius: 999, paddingVertical: 17, minHeight: 58, alignItems: 'center', justifyContent: 'center', ...depth.button },
+  primaryText: { color: C.onCta, fontFamily: F.display, fontSize: 17 },
   links: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 8 },
   link: { color: C.onHeader, fontFamily: F.bold, fontSize: 14 },
   sep: { width: 4, height: 4, borderRadius: 2, backgroundColor: C.onHeaderMuted },
@@ -142,5 +142,5 @@ const styles = StyleSheet.create({
   },
   partnerText: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13, flex: 1 },
   terms: { color: C.onHeaderMuted, opacity: 0.7, fontFamily: F.medium, fontSize: 11, textAlign: 'center', marginTop: 12 },
-  error: { backgroundColor: 'rgba(229,72,77,0.18)', color: '#ffb3b0', padding: 12, borderRadius: 12, overflow: 'hidden', fontFamily: F.semi }
+  error: { backgroundColor: C.roseSoft, color: C.roseInk, padding: 12, borderRadius: 12, overflow: 'hidden', fontFamily: F.semi }
 });

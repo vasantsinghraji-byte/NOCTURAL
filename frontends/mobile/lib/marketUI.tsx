@@ -12,7 +12,8 @@ import { useTabBarSpace } from './PillTabBar';
 import { dayShort, fmtTime, fromSaved, inr, usableAddresses, type VisitPlace } from './market';
 import { C, F, IS_DARK, R, depth, ui } from './theme';
 import { Gloss } from './Skeuo';
-import { BrandGradient, BrandHeader, Gradient, LightStatusBar } from './BrandHeader';
+import { IS_PARTNER_APP } from './variant';
+import { BrandGradient, BrandHeader, LightStatusBar } from './BrandHeader';
 import { NabzMark } from './Brand';
 
 /**
@@ -47,7 +48,7 @@ export function Screen({ children, tabBar = false, header, refreshControl }: { c
 export function TopBar({ title, right, back = true, onBack }: { title?: string; right?: ReactNode; back?: boolean; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.topWrap, depth.raised]}>
+    <View style={[s.topWrap, IS_PARTNER_APP && depth.raised]}>
       <View style={[s.topBar, { paddingTop: insets.top + 8 }]}>
         <BrandGradient />
         <LightStatusBar />
@@ -101,7 +102,7 @@ export function Btn({ label, onPress, variant = 'primary', small, disabled, load
   label: string; onPress?: () => void; variant?: BtnVariant; small?: boolean; disabled?: boolean; loading?: boolean; icon?: LucideIcon; style?: StyleProp<ViewStyle>;
 }) {
   const look: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: C.brand, fg: '#ffffff' },
+    primary: { bg: C.cta, fg: C.onCta },
     dark: { bg: C.night, fg: C.onNight },
     ghost: { bg: 'transparent', fg: C.ink, border: C.border },
     soft: { bg: C.brandSoft, fg: C.brandDark },
@@ -122,7 +123,6 @@ export function Btn({ label, onPress, variant = 'primary', small, disabled, load
       }, variant === 'primary' && !off ? [ui.btn, { borderRadius: 999, overflow: 'hidden' as const }] : null, variant === 'primary' ? { paddingVertical: small ? 11 : 16, paddingHorizontal: small ? 16 : 22 } : null,
       variant === 'light' ? depth.card : null, style]}
     >
-      {variant === 'primary' && !off ? <Gradient from={C.brandLight} to={C.brandDark} radius={999} /> : null}
       {variant === 'primary' && !off ? <Gloss radius={999} strength={0.6} /> : null}
       {loading ? <ActivityIndicator size="small" color={l.fg} /> : Icon ? <Icon size={small ? 15 : 17} color={l.fg} /> : null}
       <Text style={{ color: l.fg, fontFamily: F.display, fontSize: small ? 14 : 16, letterSpacing: 0.1 }} numberOfLines={1}>{label}</Text>
@@ -416,11 +416,11 @@ export const mk = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  topWrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: C.brand },
+  topWrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: IS_PARTNER_APP ? C.brand : C.bg },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' },
   topTitle: { flex: 1, textAlign: 'center', fontFamily: F.display, fontSize: 19, letterSpacing: -0.3, color: C.onHeader },
   glassBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: R.xl, padding: 20, overflow: 'hidden', backgroundColor: C.brand },
+  hero: { borderRadius: R.xl, padding: 20, overflow: 'hidden', backgroundColor: IS_PARTNER_APP ? C.brand : C.brandSoft },
   eyebrow: { alignSelf: 'flex-start', color: C.onHeaderMuted, fontFamily: F.bold, fontSize: 12, letterSpacing: 1, marginBottom: 6 },
   heroTitle: { color: C.onHeader, fontFamily: F.displayHeavy, fontSize: 28, lineHeight: 33, letterSpacing: -0.8 },
   heroSub: { color: C.onHeaderMuted, fontFamily: F.medium, fontSize: 13, lineHeight: 19, marginTop: 6 },

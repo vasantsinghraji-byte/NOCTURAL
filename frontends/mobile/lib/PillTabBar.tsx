@@ -9,13 +9,14 @@ import { C, F, IS_DARK } from './theme';
 import { isHiddenTab } from './partnerTabs';
 import { useEasyMode } from './easyMode';
 import { LiveOrderStrip, STRIP_SPACE, useActiveOrder } from './activeOrder';
-import { Gradient } from './BrandHeader';
+import { IS_PARTNER_APP } from './variant';
 
 /**
- * Bottom tab bar shared by the customer and partner apps: a dark dock that
- * floats above the bottom edge, with a flat brand-colour bubble that slides
- * to the tab you pick (raspberry in Nabz, green in Nabz Partner). Every tab
- * keeps its word under the icon: icons alone are easy to misread.
+ * Bottom tab bar shared by the customer and partner apps: a capsule that
+ * floats above the bottom edge, with a bubble that slides to the tab you pick.
+ * Nabz: a frosted white (midnight in dark mode) dock, mint active tab and a
+ * raised mint cart button in the middle (`center`). Nabz Partner: a dark dock
+ * with a solid green bubble. Every tab keeps its word under the icon.
  * (The file keeps its old name so the layouts don't change.)
  */
 export const TAB_BAR_HEIGHT = 64;
@@ -25,10 +26,13 @@ const EASY_TAB_BAR_HEIGHT = 78;
 const DOCK_GAP = 10;
 /** Inner padding of the dock, around the sliding bubble. */
 const PAD = 6;
-// The dock stays dark in both themes: the brand bubble glows on it, and the
-// white active icon always has contrast.
-const DOCK = IS_DARK ? C.cardAlt : C.wine2;
-const IDLE = 'rgba(255,255,255,0.62)';
+/** The raised centre button. A negative top margin lifts it ~12 pt over the dock's top edge (Android only takes touches inside the dock, so it rises only a little). */
+const CENTER = 60;
+const LIFT = 28;
+
+const LOOK = IS_PARTNER_APP
+  ? { dock: IS_DARK ? C.cardAlt : C.wine2, border: 'rgba(255,255,255,0.10)', bubble: C.brand, idle: 'rgba(255,255,255,0.62)', active: '#ffffff' }
+  : { dock: C.glass, border: C.glassBorder, bubble: C.brandSoft, idle: C.muted, active: IS_DARK ? C.brandSoftInk : C.brand };
 
 /** Bottom space a tab screen leaves so its last item clears the dock. */
 export function useTabBarSpace() {
@@ -39,7 +43,10 @@ export function useTabBarSpace() {
   return (easy ? EASY_TAB_BAR_HEIGHT : TAB_BAR_HEIGHT) + insets.bottom + DOCK_GAP + 12 + (item ? STRIP_SPACE : 0);
 }
 
-export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }: BottomTabBarProps & { icons: Record<string, LucideIcon> }) {
+/** The raised middle button (Nabz: the cart). `onPress` replaces the plain tab switch. */
+export type CenterTab = { name: string; icon: LucideIcon; label: string; badge?: number; onPress?: () => void };
+
+export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons, center }: BottomTabBarProps & { icons: Record<string, LucideIcon>; center?: CenterTab }) {
   const insets = useSafeAreaInsets();
   const { easy } = useEasyMode();
   const reduceMotion = useReducedMotion();
@@ -51,6 +58,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }
   const routes = state.routes.filter((r) => !isHiddenTab(descriptors[r.key].options));
   const activeKey = state.routes[state.index]?.key;
   const index = routes.findIndex((r) => r.key === activeKey);
+  const onCenter = !!center && routes[index]?.name === center.name;
 
   // The bubble slides under the active tab. It jumps into place on the first
   // layout, then springs between tabs (or jumps, with reduced motion on).
@@ -69,22 +77,24 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }
   return (
     <>
     {item ? <LiveOrderStrip item={item} bottom={height + insets.bottom + DOCK_GAP + 8} /> : null}
-    <View style={[s.dock, { bottom: insets.bottom + DOCK_GAP, height, borderRadius: radius }]} accessibilityRole="tablist"
+    <View style={[s.dock, { bottom: insets.bottom + DOCK_GAP, height, borderRadius: radius, backgroundColor: LOOK.dock, borderColor: LOOK.border }]} accessibilityRole="tablist"
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {tabWidth && index >= 0 ? (
+      {tabWidth && index >= 0 && !onCenter ? (
         <Animated.View pointerEvents="none"
-          style={[s.bubble, { width: tabWidth, borderRadius: radius - PAD, transform: [{ translateX: x }] }]}>
-          <Gradient from={C.brandLight} to={C.brandDark} radius={radius - PAD} />
-        </Animated.View>
+          style={[s.bubble, { width: tabWidth, borderRadius: radius - PAD, backgroundColor: LOOK.bubble, transform: [{ translateX: x }] }]} />
       ) : null}
       {routes.map((route) => {
         const focused = route.key === activeKey;
         const { options } = descriptors[route.key];
         const label = String(options.title ?? route.name);
+        const isCenter = !!center && route.name === center.name;
         const onPress = () => {
           const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !e.defaultPrevented) { tap(); navigateToTab(route.key); }
+          if (e.defaultPrevented) return;
+          if (isCenter && center?.onPress) { tap(); center.onPress(); return; }
+          if (!focused) { tap(); navigateToTab(route.key); }
         };
+        if (isCenter && center) return <CenterButton key={route.key} tab={center} focused={focused} onPress={onPress} />;
         return <TabButton key={route.key} icon={icons[route.name]} label={label} focused={focused} onPress={onPress} easy={easy} />;
       })}
     </View>
@@ -93,7 +103,7 @@ export function PillTabBar({ state, descriptors, emitter, navigateToTab, icons }
 }
 
 function TabButton({ icon: Icon, label, focused, onPress, easy }: { icon?: LucideIcon; label: string; focused: boolean; onPress: () => void; easy?: boolean }) {
-  const color = focused ? '#ffffff' : IDLE;
+  const color = focused ? LOOK.active : LOOK.idle;
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label}
       style={({ pressed }) => [s.tab, pressed && !focused && { opacity: 0.6 }]}>
@@ -103,13 +113,59 @@ function TabButton({ icon: Icon, label, focused, onPress, easy }: { icon?: Lucid
   );
 }
 
+/** The raised mint circle in the middle of the dock, with a count badge that pops when the count grows. */
+function CenterButton({ tab, focused, onPress }: { tab: CenterTab; focused: boolean; onPress: () => void }) {
+  const Icon = tab.icon;
+  const badge = tab.badge || 0;
+  const label = badge ? `${tab.label}, ${badge} item${badge === 1 ? '' : 's'}` : tab.label;
+  const pop = useRef(new Animated.Value(1)).current;
+  const last = useRef(badge);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    if (badge > last.current && !reduceMotion) {
+      Animated.sequence([
+        Animated.timing(pop, { toValue: 1.14, duration: 110, useNativeDriver: true }),
+        Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 10 })
+      ]).start();
+    }
+    last.current = badge;
+  }, [badge, pop, reduceMotion]);
+  return (
+    <View style={s.tab}>
+      <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} hitSlop={6}
+        style={({ pressed }) => [s.centerHit, pressed && { transform: [{ scale: 0.94 }] }]}>
+        <Animated.View style={[s.center, focused && s.centerOn, { transform: [{ scale: pop }] }]}>
+          <Icon size={26} color="#ffffff" strokeWidth={2.2} />
+          {badge ? (
+            <View style={s.badge}><Text style={s.badgeText} maxFontSizeMultiplier={1.2}>{badge > 99 ? '99+' : badge}</Text></View>
+          ) : null}
+        </Animated.View>
+      </Pressable>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   dock: {
-    position: 'absolute', left: 12, right: 12, flexDirection: 'row', padding: PAD,
-    backgroundColor: DOCK, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.10)',
-    boxShadow: IS_DARK ? '0 12px 28px rgba(0,0,0,0.6)' : '0 6px 18px -6px rgba(0,0,0,0.28)'
+    position: 'absolute', left: 14, right: 14, flexDirection: 'row', padding: PAD, borderWidth: 1,
+    boxShadow: IS_PARTNER_APP
+      ? (IS_DARK ? '0 12px 28px rgba(0,0,0,0.6)' : '0 6px 18px -6px rgba(0,0,0,0.28)')
+      : (IS_DARK ? '0 14px 30px -8px rgba(0,0,0,0.7)' : `0 12px 28px -10px rgba(${C.inkRgb},0.22), 0 2px 6px rgba(${C.inkRgb},0.06)`)
   },
-  bubble: { position: 'absolute', top: PAD, bottom: PAD, left: PAD, overflow: 'visible' },
+  bubble: { position: 'absolute', top: PAD, bottom: PAD, left: PAD },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontFamily: F.semi, fontSize: 11 }
+  label: { fontFamily: F.semi, fontSize: 11 },
+  centerHit: { marginTop: -LIFT, alignItems: 'center', justifyContent: 'center' },
+  center: {
+    width: CENTER, height: CENTER, borderRadius: CENTER / 2, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 4, borderColor: C.bg,
+    boxShadow: IS_DARK ? '0 10px 22px -6px rgba(0,0,0,0.7)' : `0 10px 20px -6px rgba(${C.tint},0.45)`
+  },
+  centerOn: { backgroundColor: C.brandDark },
+  // Coral count badge with dark text (white on coral is too faint).
+  badge: {
+    position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5,
+    backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg
+  },
+  badgeText: { color: '#1a0d00', fontFamily: F.heavy, fontSize: 11 }
 });

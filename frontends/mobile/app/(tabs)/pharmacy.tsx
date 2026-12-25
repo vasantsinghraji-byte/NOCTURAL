@@ -4,7 +4,7 @@ import { gridColumns, isLargeText, nameLines, tileMaxWidth } from '@/lib/textSca
 import { etaShort } from '@/lib/eta';
 import { Text } from '@/lib/T';
 import {
-  Baby, Bandage, ChevronRight, Clock, Droplets, Flame, HeartPulse, LayoutGrid, Leaf, Minus, Pill, PillBottle, Plus, Search,
+  Baby, Bandage, ChevronRight, Droplets, Flame, Heart, HeartPulse, LayoutGrid, Leaf, Minus, Pill, PillBottle, Plus, Search,
   ShieldCheck, Sparkles, Sun, Thermometer, Truck, Wallet, Wind, X, Zap, type LucideIcon
 } from 'lucide-react-native';
 import { MedicineArt, photoUrl } from '@/lib/MedicineArt';
@@ -24,8 +24,8 @@ import { deliveryFeeExtras, type DeliveryQuote, type PayMethod, type PharmacyVen
 import { addressLine, deliverableAddresses, pickCartAddress } from '@/lib/cartAddress';
 import { CouponField, type AppliedCoupon } from '@/lib/CouponField';
 import { ART_TONES, C, F, R, artTone, depth } from '@/lib/theme';
-import { BrandHeader, Gradient } from '@/lib/BrandHeader';
-import { Gloss } from '@/lib/Skeuo';
+import { BrandHeader } from '@/lib/BrandHeader';
+import { toggleWishlist, useSaved } from '@/lib/wishlist';
 import { BottomSheet, Btn } from '@/lib/marketUI';
 import { inr, problem, fewLeft } from '@/lib/market';
 import { appAlert } from '@/lib/dialog';
@@ -56,7 +56,7 @@ const SHELVES: Array<{ key: string; label: string; icon: LucideIcon }> = [
 ];
 
 export default function Pharmacy() {
-  const params = useLocalSearchParams<{ refill?: string; store?: string; add?: string; openCart?: string }>();
+  const params = useLocalSearchParams<{ refill?: string; store?: string; add?: string; openCart?: string; shelf?: string }>();
   const [refillId, setRefillId] = useState<string | null>(null);
   const tabSpace = useTabBarSpace();
   // Large text (Android font size): fewer grid columns instead of cut medicine names (lib/textScale.ts).
@@ -194,13 +194,14 @@ export default function Pharmacy() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.refill]);
 
-  // "Buy again" from Home: open that store with the medicine already in the cart.
+  // "Buy again" from Home and "Reorder" in Orders: open that store with the medicines (a comma list) already in the cart.
   useEffect(() => {
     if (!params.store || !params.add) return;
+    const ids = String(params.add).split(',').filter(Boolean);
     (async () => {
       try {
         await selectVendor({ _id: String(params.store) } as PharmacyVendor);
-        setCart((c) => ({ ...c, [String(params.add)]: (c[String(params.add)] || 0) + 1 }));
+        setCart((c) => ids.reduce((next, id) => ({ ...next, [id]: (next[id] || 0) + 1 }), c));
       } catch (e) { setError(describeNetworkError(e)); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -284,6 +285,16 @@ export default function Pharmacy() {
   // "Shop by health need": a picture grid of the shelves, one more column than the products.
   const needCols = Math.min(4, cols + 1);
   const shown = useMemo(() => items.filter((it) => !shelf || (it.medicine.category || 'OTHER') === shelf), [items, shelf]);
+  // A shortcut on Home ("Wellness", "Cold & flu"…) opens its shelf once the store's medicines are in.
+  // A store change clears the shelf, so the wish waits for the shelf list and applies only if the store has it.
+  const wantShelf = useRef<string | null>(null);
+  useEffect(() => { if (params.shelf) wantShelf.current = String(params.shelf); }, [params.shelf]);
+  useEffect(() => {
+    const want = wantShelf.current;
+    if (!want || storeLoading || !items.length) return;
+    wantShelf.current = null;
+    if (items.some((it) => (it.medicine.category || 'OTHER') === want)) setShelf(want);
+  }, [items, storeLoading, params.shelf]);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const cartItems = items.filter((it) => cart[it.medicine._id]);
   // Carts kept at other pharmacies (each store has its own; this order is only for the open one).
@@ -297,7 +308,14 @@ export default function Pharmacy() {
   const etaMinutes = active?.eta ? Math.max(active.eta.prepMinutes, active.eta.assignmentMinutes) + active.eta.lastMileMinutes : null;
   const [cartOpen, setCartOpen] = useState(false);
   // "View cart" on the search or product screen lands here with the cart open.
-  useEffect(() => { if (params.openCart && cartCount > 0) setCartOpen(true); }, [params.openCart]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Also from the Cart button in the tab bar and "Reorder": it waits until the store has loaded and the cart has items.
+  const wantCart = useRef(false);
+  useEffect(() => { if (params.openCart) wantCart.current = true; }, [params.openCart]);
+  useEffect(() => {
+    if (!wantCart.current || storeLoading || cartCount === 0) return;
+    wantCart.current = false;
+    setCartOpen(true);
+  }, [params.openCart, storeLoading, cartCount]);
   // The tab stays mounted: an address added meanwhile (Account → Saved addresses) shows when the cart opens.
   useEffect(() => {
     if (!cartOpen || session?.kind !== 'patient') return;
@@ -466,7 +484,7 @@ export default function Pharmacy() {
         <View style={styles.header}>
           <Text style={styles.title}>Pharmacy</Text>
           <View style={styles.promise}>
-            <Clock size={13} color={C.wine2} strokeWidth={2.6} />
+            <Zap size={13} color={C.coralInk} fill={C.coralInk} />
             <Text style={styles.promiseText}>{etaMinutes ? etaShort(etaMinutes).toUpperCase() : '~30 MIN'}</Text>
           </View>
         </View>
@@ -560,6 +578,7 @@ export default function Pharmacy() {
                   {!it.inStock ? <View style={styles.soldOut}><Text style={styles.soldOutText}>Out of stock</Text></View> : null}
                 </Pressable>
                 {off >= 5 ? <View style={styles.off} pointerEvents="none"><Text style={styles.offText}>{off}%</Text><Text style={styles.offSub}>OFF</Text></View> : null}
+                <TileHeart id={it.medicine._id} name={it.medicine.name} />
                 {it.medicine.requiresPrescription ? <Text style={styles.rxTag} pointerEvents="none">Rx</Text> : null}
                 {it.inStock ? (
                   <AddToCart size="sm" qty={qty} name={it.medicine.name} onAdd={() => add(it.medicine._id)} onRemove={() => remove(it.medicine._id)} max={it.maxQty} style={styles.addOnPhoto} />
@@ -602,14 +621,12 @@ export default function Pharmacy() {
           ) : null}
           <Pressable style={({ pressed }) => [styles.cartBar, pressed ? depth.pressed : depth.button]} onPress={() => setCartOpen(true)} accessibilityRole="button"
             accessibilityLabel={`${cartCount} item${cartCount === 1 ? '' : 's'}, ${inr(payable)}. View cart`}>
-            <Gradient from={C.brandLight} to={C.brandDark} radius={R.full} />
-            <Gloss radius={R.full} strength={0.6} />
             <View style={{ flex: 1 }}>
               <Text style={styles.cartCount}>{cartCount} item{cartCount === 1 ? '' : 's'}{savings > 0 ? ` · saving ${inr(savings)}` : ''}</Text>
               <Text style={styles.cartTotal}>{inr(payable)}{quote ? '' : ' + delivery'}</Text>
             </View>
             <Text style={styles.cartCta}>View cart</Text>
-            <ChevronRight size={18} color={C.onBrand} />
+            <ChevronRight size={18} color={C.onCta} />
           </Pressable>
         </SlideUp>
       )}
@@ -625,6 +642,7 @@ export default function Pharmacy() {
           <View style={styles.group}>
             {cartItems.map((it) => (
               <View key={it.inventoryId} style={[styles.line, largeText && styles.lineStacked]}>
+                {largeText ? null : <MedicineArt name={it.medicine.name} form={it.medicine.form} category={it.medicine.category} image={photoUrl(it.medicine.images)} height={46} style={styles.lineArt} />}
                 <View style={largeText ? { width: '100%' } : { flex: 1 }}>
                   <Text style={styles.lineName}>{it.medicine.name}</Text>
                   <Text style={styles.tileMeta}>{it.medicine.packSize || it.medicine.form}</Text>
@@ -657,7 +675,7 @@ export default function Pharmacy() {
             <BillRow label="Item total" value={inr(subtotal)} />
             {savings > 0 ? (
               <View style={styles.saveStrip} accessibilityLiveRegion="polite">
-                <Text style={styles.saveText}>You save {inr(savings)} on MRP with this order</Text>
+                <Text style={styles.saveText}>🎉 You are saving {inr(savings)} on MRP with this order</Text>
               </View>
             ) : null}
             <BillRow
@@ -732,12 +750,11 @@ export default function Pharmacy() {
         </ScrollView>
 
         <Pressable style={({ pressed }) => [styles.placeBtn, (placing || pressed) && { opacity: 0.85 }]} disabled={placing} onPress={placeOrder} accessibilityRole="button">
-          {placing ? null : <Gradient from={C.brandLight} to={C.brandDark} radius={R.full} />}
-          {placing ? <ActivityIndicator color={C.onBrand} /> : (
+          {placing ? <ActivityIndicator color={C.onCta} /> : (
             <>
               <Text style={styles.placeTotal}>{inr(payable)}</Text>
               <Text style={styles.placeText}>{isPatient ? 'Choose payment' : 'Log in to order'}</Text>
-              <ChevronRight size={18} color={C.onBrand} />
+              <ChevronRight size={18} color={C.onCta} />
             </>
           )}
         </Pressable>
@@ -747,6 +764,17 @@ export default function Pharmacy() {
   );
 }
 
+
+/** The heart on a product tile (saved on this phone, lib/wishlist.ts). */
+function TileHeart({ id, name }: { id: string; name: string }) {
+  const saved = useSaved(id);
+  return (
+    <Pressable onPress={() => toggleWishlist(id)} hitSlop={8} style={styles.heart} accessibilityRole="button"
+      accessibilityState={{ selected: saved }} accessibilityLabel={saved ? `Remove ${name} from saved` : `Save ${name}`}>
+      <Heart size={14} color={saved ? C.rose : C.muted} fill={saved ? C.rose : 'transparent'} strokeWidth={2.2} />
+    </Pressable>
+  );
+}
 
 function BillRow({ label, value, strong, good }: { label: string; value: string; strong?: boolean; good?: boolean }) {
   return (
@@ -789,28 +817,28 @@ const styles = StyleSheet.create({
   head: { paddingBottom: 14, gap: 12 },
   title: { fontFamily: F.displayHeavy, fontSize: 26, color: C.onHeader, letterSpacing: -0.7 },
   headerSub: { fontFamily: F.semi, fontSize: 13, color: C.onHeaderMuted, marginTop: 2 },
-  promise: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.coral, borderRadius: R.full, paddingHorizontal: 11, paddingVertical: 6 },
-  promiseText: { fontFamily: F.heavy, fontSize: 12, color: C.wine2, letterSpacing: 0.4 },
+  promise: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.coralSoft, borderRadius: R.full, paddingHorizontal: 11, paddingVertical: 6 },
+  promiseText: { fontFamily: F.heavy, fontSize: 12, color: C.coralInk, letterSpacing: 0.4 },
   // No fixed height: large phone font sizes must not clip the store names.
   vendorBar: { flexGrow: 0, flexShrink: 0 },
   chip: { minHeight: 40, maxWidth: 260, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.card, borderRadius: R.full, borderWidth: 1.5, borderColor: C.border, ...depth.card },
-  chipActive: { backgroundColor: C.wine2, borderColor: C.wine2 },
+  chipActive: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { color: C.ink, fontFamily: F.semi, fontSize: 14, lineHeight: 20, flexShrink: 1 },
   chipMeta: { color: C.muted, fontFamily: F.medium, fontSize: 12 },
-  chipTextActive: { color: '#ffffff' },
+  chipTextActive: { color: C.bg },
   chipCart: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: R.full, backgroundColor: C.brand, alignItems: 'center', justifyContent: 'center' },
   chipCartText: { color: '#ffffff', fontFamily: F.bold, fontSize: 12 },
   otherCarts: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: R.md, backgroundColor: C.brandSoft },
   otherCartsText: { flex: 1, color: C.ink, fontFamily: F.medium, fontSize: 13, lineHeight: 18 },
   muted: { color: C.muted, fontSize: 13, fontFamily: F.medium },
   error: { backgroundColor: C.roseSoft, color: C.roseInk, padding: 10, marginHorizontal: 16, marginTop: 10, borderRadius: R.md, fontFamily: F.semi },
-  tile: { flexGrow: 1, flexBasis: 0, maxWidth: '32.4%', backgroundColor: C.card, borderRadius: R.lg, padding: 6, paddingBottom: 10, gap: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  tile: { flexGrow: 1, flexBasis: 0, maxWidth: '32.4%', backgroundColor: C.card, borderRadius: R.lg, padding: 6, paddingBottom: 10, gap: 4, ...depth.card },
   tileImage: { height: 104, borderRadius: 12, overflow: 'hidden', backgroundColor: C.cardAlt },
   addOnPhoto: { position: 'absolute', right: 4, bottom: -14 },
   soldOut: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
   soldOutText: { fontFamily: F.bold, fontSize: 11, color: C.inkSoft, backgroundColor: C.card, paddingHorizontal: 8, paddingVertical: 3, borderRadius: R.full, overflow: 'hidden' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 5, paddingHorizontal: 2 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.full, paddingHorizontal: 16, minHeight: 48, boxShadow: '0 8px 20px -10px rgba(0,0,0,0.35)' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: R.full, paddingHorizontal: 16, minHeight: 50, borderWidth: 1, borderColor: C.border, ...depth.card },
   searchPlaceholder: { flex: 1, color: C.muted, fontFamily: F.medium, fontSize: 15 },
   shelf: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 36, borderRadius: R.full },
   needTitle: { fontFamily: F.display, fontSize: 20, color: C.ink, letterSpacing: -0.4 },
@@ -819,7 +847,7 @@ const styles = StyleSheet.create({
   needArt: { width: '100%', aspectRatio: 1, borderRadius: R.lg, alignItems: 'center', justifyContent: 'center' },
   needDisc: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', ...depth.card },
   needLabel: { fontFamily: F.bold, fontSize: 12.5, lineHeight: 16, color: C.ink, textAlign: 'center' },
-  saveStrip: { backgroundColor: C.mintSoft, borderRadius: R.full, paddingHorizontal: 12, paddingVertical: 7, alignSelf: 'flex-start' },
+  saveStrip: { backgroundColor: C.mintSoft, borderRadius: R.md, paddingHorizontal: 12, paddingVertical: 9 },
   saveText: { fontFamily: F.bold, fontSize: 13, color: C.mint },
   shelfText: { fontFamily: F.bold, fontSize: 13 },
   trust: { gap: 8, marginTop: 10, padding: 14, borderRadius: R.lg, backgroundColor: C.mintSoft },
@@ -829,7 +857,8 @@ const styles = StyleSheet.create({
   off: { position: 'absolute', top: 0, left: 0, backgroundColor: C.mint, paddingHorizontal: 6, paddingTop: 3, paddingBottom: 4, borderTopLeftRadius: 12, borderBottomRightRadius: 10, alignItems: 'center' },
   offText: { fontFamily: F.heavy, fontSize: 12, lineHeight: 13, color: '#ffffff' },
   offSub: { fontFamily: F.heavy, fontSize: 8, lineHeight: 9, letterSpacing: 0.6, color: '#ffffff' },
-  rxTag: { position: 'absolute', top: 4, right: 4, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 9.5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
+  heart: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: C.glass, alignItems: 'center', justifyContent: 'center' },
+  rxTag: { position: 'absolute', top: 36, right: 6, backgroundColor: C.card, color: C.brand, fontFamily: F.bold, fontSize: 9.5, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden', borderWidth: 1, borderColor: C.border },
   tileName: { fontSize: 13, lineHeight: 17, fontFamily: F.bold, color: C.ink, paddingHorizontal: 2 },
   tileMeta: { color: C.muted, fontSize: 11.5, fontFamily: F.medium, paddingHorizontal: 2 },
   fewLeft: { fontFamily: F.bold, fontSize: 11.5, color: C.coral },
@@ -845,13 +874,14 @@ const styles = StyleSheet.create({
   cartDock: { position: 'absolute', left: 12, right: 12 },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: C.mintSoft, paddingHorizontal: 14, paddingVertical: 7, borderRadius: R.full, marginBottom: 6 },
   nudgeText: { color: C.mint, fontFamily: F.semi, fontSize: 12.5, flexShrink: 1 },
-  cartBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.brand, borderRadius: R.full, paddingHorizontal: 22, paddingVertical: 10, minHeight: 62, overflow: 'hidden' },
-  cartCount: { color: C.onBrand, fontFamily: F.semi, fontSize: 12, opacity: 0.9 },
-  cartTotal: { color: C.onBrand, fontFamily: F.display, fontSize: 18 },
-  cartCta: { color: C.onBrand, fontFamily: F.display, fontSize: 16 },
+  cartBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.cta, borderRadius: R.full, paddingHorizontal: 22, paddingVertical: 10, minHeight: 62, overflow: 'hidden' },
+  cartCount: { color: C.onCta, fontFamily: F.semi, fontSize: 12, opacity: 0.9 },
+  cartTotal: { color: C.onCta, fontFamily: F.display, fontSize: 18 },
+  cartCta: { color: C.onCta, fontFamily: F.display, fontSize: 16 },
   group: { backgroundColor: C.card, borderRadius: R.lg, padding: 14, gap: 10, ...depth.card },
   groupTitle: { fontFamily: F.bold, fontSize: 15, color: C.ink },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  lineArt: { width: 46, borderRadius: 10, overflow: 'hidden' },
   lineStacked: { flexWrap: 'wrap', justifyContent: 'space-between' },
   lineName: { fontFamily: F.semi, fontSize: 14, color: C.ink },
   linePrice: { fontFamily: F.bold, fontSize: 14, color: C.ink, minWidth: 64, textAlign: 'right' },
@@ -872,7 +902,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, paddingLeft: 14, paddingRight: 14, paddingVertical: 12, color: C.ink, fontFamily: F.medium, fontSize: 15 },
   rxRow: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.card, borderRadius: R.md, padding: 14, borderWidth: 1, borderColor: C.border },
   rxLink: { color: C.brand, fontFamily: F.bold },
-  placeBtn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: C.brand, paddingVertical: 14, paddingHorizontal: 22, borderRadius: R.full, minHeight: 58, justifyContent: 'center', overflow: 'hidden', ...depth.button },
-  placeTotal: { color: C.onBrand, fontFamily: F.display, fontSize: 18, flexGrow: 1, flexShrink: 0 },
-  placeText: { color: C.onBrand, fontFamily: F.display, fontSize: 16 }
+  placeBtn: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: C.cta, paddingVertical: 14, paddingHorizontal: 22, borderRadius: R.full, minHeight: 58, justifyContent: 'center', overflow: 'hidden', ...depth.button },
+  placeTotal: { color: C.onCta, fontFamily: F.display, fontSize: 18, flexGrow: 1, flexShrink: 0 },
+  placeText: { color: C.onCta, fontFamily: F.display, fontSize: 16 }
 });

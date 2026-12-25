@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { C, R } from './theme';
+import { IS_PARTNER_APP } from './variant';
 import { mixHex } from './color';
 
 export { mixHex };
@@ -14,6 +15,11 @@ export { mixHex };
  * entry and the root's dark icons return.
  */
 export function LightStatusBar() {
+  // Nabz headers sit on the page colour: the root's theme-matched icons stay.
+  return IS_PARTNER_APP ? <PartnerLightStatusBar /> : null;
+}
+
+function PartnerLightStatusBar() {
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -36,9 +42,14 @@ export function Scrim(_props: { radius?: number; strength?: number }) {
   return null;
 }
 
-/** The brand band: solid brand colour. Fills its parent; put it first inside a View. */
+/**
+ * The brand band. Nabz Partner: solid brand colour. Nabz: a header is the page
+ * itself (light, like the store apps) and a rounded hero card is soft mint;
+ * text on either uses C.onHeader. Fills its parent; put it first inside a View.
+ */
 export function BrandGradient({ radius = 0 }: { radius?: number; pulse?: boolean }) {
-  return <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: C.brand }]} pointerEvents="none" />;
+  const bg = IS_PARTNER_APP ? C.brand : radius ? C.brandSoft : C.bg;
+  return <View style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: bg }]} pointerEvents="none" />;
 }
 
 /**
@@ -60,6 +71,6 @@ export function BrandHeader({ children, style, bleed = 0 }: { children: ReactNod
 }
 
 const s = StyleSheet.create({
-  wrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: C.brand },
-  band: { paddingHorizontal: 16, paddingBottom: 18, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' }
+  wrap: { borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, backgroundColor: IS_PARTNER_APP ? C.brand : C.bg },
+  band: { paddingHorizontal: 16, paddingBottom: IS_PARTNER_APP ? 18 : 10, borderBottomLeftRadius: R.xl, borderBottomRightRadius: R.xl, overflow: 'hidden' }
 });
