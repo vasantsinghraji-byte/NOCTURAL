@@ -34,16 +34,19 @@ export function PasswordInput({ style, ...props }: TextInputProps & { style?: St
   );
 }
 
-/** Opens the Terms and Conditions page (same page as the website). */
-export function openTerms(section?: string) {
+/** Opens the Terms and Conditions (or Privacy Policy) page, the same pages as the website. */
+export function openTerms(section?: string, page: 'terms' | 'privacy' = 'terms') {
   const base = WEB_BASE_URL || 'https://79fkmxu8w3.ap-south-1.awsapprunner.com';
-  WebBrowser.openBrowserAsync(`${base}/terms${section ? `#${section}` : ''}`).catch(() => undefined);
+  WebBrowser.openBrowserAsync(`${base}/${page}${section ? `#${section}` : ''}`).catch(() => undefined);
 }
 
 /** "I agree to the Terms" checkbox; the link opens the terms page. */
-export function TermsCheckbox({ checked, onChange, section, label = 'I agree to the', linkText = 'Terms and Conditions', tone = 'light' }: {
+export function TermsCheckbox({ checked, onChange, section, label = 'I agree to the', linkText = 'Terms and Conditions', tone = 'light', withPrivacy = false }: {
   checked: boolean; onChange: (v: boolean) => void; section?: string; label?: string; linkText?: string; tone?: 'light' | 'dark' | 'brand';
+  /** Also link the Privacy Policy ("... and the Privacy Policy"). */
+  withPrivacy?: boolean;
 }) {
+  const linkStyle = [styles.termsLink, { color: tone === 'brand' ? C.onHeader : tone === 'dark' ? C.gold : C.brand }, tone === 'brand' ? { textDecorationLine: 'underline' as const } : null];
   // brand: white on the logo gradient (welcome screen).
   const ink = tone === 'brand' ? C.onHeader : tone === 'dark' ? C.onNight : C.ink;
   return (
@@ -54,7 +57,8 @@ export function TermsCheckbox({ checked, onChange, section, label = 'I agree to 
       </Pressable>
       <Text style={[styles.termsText, { color: ink }]} onPress={() => onChange(!checked)}>
         {label}{' '}
-        <Text style={[styles.termsLink, { color: tone === 'brand' ? C.onHeader : tone === 'dark' ? C.gold : C.brand }, tone === 'brand' ? { textDecorationLine: 'underline' } : null]} onPress={() => openTerms(section)} accessibilityRole="link">{linkText}</Text>
+        <Text style={linkStyle} onPress={() => openTerms(section)} accessibilityRole="link">{linkText}</Text>
+        {withPrivacy ? <>{' and the '}<Text style={linkStyle} onPress={() => openTerms(undefined, 'privacy')} accessibilityRole="link">Privacy Policy</Text></> : null}
       </Text>
     </View>
   );

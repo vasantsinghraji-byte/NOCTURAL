@@ -26,6 +26,8 @@ const awaitingPayment = (o: PharmacyOrder) =>
   o.paymentMode === 'PREPAID' && ['PENDING', 'FAILED'].includes(o.paymentStatus) && o.status === 'PLACED';
 
 export default function OrderDetailPage() {
+  // The door code stays hidden until the customer asks to see it.
+  const [codeShown, setCodeShown] = useState(false);
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const [order, setOrder] = useState<PharmacyOrder | null>(null);
@@ -106,7 +108,8 @@ export default function OrderDetailPage() {
 
       {order.deliveryOtp?.code && !order.deliveryOtp.verifiedAt && !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(order.status) && (
         <div className="notice" style={{ marginTop: 10 }}>
-          Delivery code <b style={{ fontSize: 22, letterSpacing: 4, marginLeft: 8 }}>{order.deliveryOtp.code}</b>
+          Delivery code <b style={{ fontSize: 22, letterSpacing: 4, marginLeft: 8 }}>{codeShown ? order.deliveryOtp.code : '••••'}</b>
+          <button type="button" className="btn secondary" style={{ marginLeft: 10 }} aria-pressed={codeShown} onClick={() => setCodeShown((v) => !v)}>{codeShown ? 'Hide' : 'Show code'}</button>
           <div className="muted">Share it with the delivery person only when you receive your medicines.</div>
         </div>
       )}

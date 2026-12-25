@@ -98,7 +98,7 @@ const SECTIONS: Array<{ id: string; title: string; body: Array<string | string[]
     id: 'privacy',
     title: '11. Your data and health information',
     body: [
-      'We process personal and health data under the Digital Personal Data Protection Act, 2023, only to provide and improve the service, and share it with a partner only as needed for your booking or order (for example your address and phone, shown to the professional around the time of the visit).',
+      'Our Privacy Policy (nabz.[domain]/privacy) explains in full what we collect and your rights. We process personal and health data under the Digital Personal Data Protection Act, 2023, only to provide and improve the service, and share it with a partner only as needed for your booking or order (for example your address and phone, shown to the professional around the time of the visit).',
       'You can delete your account in the app or at nabz.[domain]/account/delete. Your identity and contact details are erased; your health records are kept as your medical history, and records the law requires (invoices, pharmacy registers) are kept.'
     ]
   },

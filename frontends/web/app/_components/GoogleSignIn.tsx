@@ -112,7 +112,7 @@ export default function GoogleSignIn({ onSignedIn, onFinishing }: { onSignedIn: 
         <input id="g-name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
         <label htmlFor="g-phone">Mobile number</label>
         <input id="g-phone" className="input" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="10 digits…" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))} required />
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>By continuing you agree to the <Link href="/terms" className="link">Terms and Conditions</Link>.</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>By continuing you agree to the <Link href="/terms" className="link">Terms and Conditions</Link> and the <Link href="/privacy" className="link">Privacy Policy</Link>.</p>
         {error && <div className="notice bad" role="alert">{error}</div>}
         <button className="btn block lg" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'}</button>
         <button type="button" className="linkish" onClick={() => { setFinish(null); finishing.current?.(false); }}>Use email instead</button>

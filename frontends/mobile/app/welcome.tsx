@@ -79,7 +79,7 @@ export default function Welcome() {
 
         <Rise delay={260} style={{ gap: 10 }}>
           <TermsCheckbox checked={agreed} onChange={(v) => { setAgreed(v); if (v) setError(null); }} tone="brand"
-            label="I agree to the" linkText="Terms and Conditions and Privacy Policy" />
+            label="I agree to the" linkText="Terms and Conditions" withPrivacy />
           {error && <Text style={styles.error}>{error}</Text>}
           {/* Mobile number first: a code by SMS where that's switched on, otherwise
               the mobile number + password on the sign-in screen. */}

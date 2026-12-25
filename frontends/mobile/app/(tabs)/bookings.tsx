@@ -254,10 +254,13 @@ export default function Bookings() {
                   </Pressable>
                 )}
                 {o.deliveryOtp?.code && !o.deliveryOtp.verifiedAt && !['DELIVERED', 'CANCELLED', 'REJECTED'].includes(o.status) && (
-                  <View style={styles.codeRow}>
+                  // Masked here: the order screen reveals it on tap, with screenshots blocked.
+                  <Pressable style={styles.codeRow} onPress={() => openOrder(o._id)} accessibilityRole="button" accessibilityLabel="Delivery code hidden. Open the order to see it">
+                    <Lock size={13} color={C.muted} />
                     <Text style={styles.codeLabel}>Delivery code</Text>
-                    <Text style={styles.code}>{o.deliveryOtp.code}</Text>
-                  </View>
+                    <Text style={styles.code}>••••</Text>
+                    <Text style={[styles.codeLabel, { color: C.brandSoftInk }]}>Show</Text>
+                  </Pressable>
                 )}
                 <Pressable style={[styles.track, { alignSelf: 'flex-start', marginTop: 6 }]} onPress={() => openOrder(o._id)} accessibilityRole="button">
                   <Navigation size={14} color={C.brandSoftInk} />
