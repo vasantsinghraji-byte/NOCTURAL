@@ -7,10 +7,18 @@ const monitoring = require('../utils/monitoring');
 const operationalMetrics = require('../utils/operationalMetrics');
 const { findOrphanedUploads } = require('./uploadReconciliationService');
 
+const { runExclusive, holdFor } = require('../utils/exclusiveRun');
 let intervalId = null;
 let running = false;
 
+// One server per interval runs it (utils/exclusiveRun.js); the others skip.
+const intervalOf = () => parseInt(process.env.RECONCILIATION_INTERVAL_MS, 10) || 5 * 60 * 1000;
+
 async function runOnce() {
+  return runExclusive('reconciliation', holdFor(intervalOf()), work).catch(() => undefined);
+}
+
+async function work() {
   if (running) return;
   running = true;
   try {
