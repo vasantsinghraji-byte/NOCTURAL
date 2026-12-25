@@ -11,6 +11,7 @@ import {
 import '@/lib/partnerOnline';
 import { AuthProvider } from '@/lib/auth';
 import { CartProvider } from '@/lib/cart';
+import { WishlistSync } from '@/lib/wishlist';
 import { DialogHost } from '@/lib/dialog';
 import { LangProvider } from '@/lib/i18n';
 import { LoadingScreen } from '@/lib/LoadingScreen';
@@ -42,6 +43,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <LangProvider>
         <AuthProvider>
+        <WishlistSync />
         <CartProvider>
           <EasyModeProvider>
           <LiveProvider>
@@ -97,6 +99,7 @@ export default function RootLayout() {
             <Stack.Screen name="call" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
             <Stack.Screen name="family/index" options={{ headerShown: false }} />
             <Stack.Screen name="refills" options={{ headerShown: false }} />
+            <Stack.Screen name="saved" options={{ headerShown: false }} />
             <Stack.Screen name="family/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="care-log/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="care-log/staff/[id]" options={{ headerShown: false }} />

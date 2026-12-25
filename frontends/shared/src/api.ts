@@ -522,6 +522,16 @@ export class MedRushApi {
     return this.request<{ success: true; orders: PharmacyOrder[]; pagination: Pagination }>('GET', '/pharmacy/orders', { query: params });
   }
 
+  /** Saved medicines (hearts) on the account, newest first. */
+  getSavedMedicines() {
+    return this.request<{ success: true; ids: string[] }>('GET', '/pharmacy/saved');
+  }
+
+  /** Replaces the saved list (max 100); returns what the server kept. */
+  saveSavedMedicines(ids: string[]) {
+    return this.request<{ success: true; ids: string[] }>('PUT', '/pharmacy/saved', { body: { ids } });
+  }
+
   getOrder(id: string) {
     return this.request<{ success: true; order: PharmacyOrder }>('GET', `/pharmacy/orders/${id}`);
   }

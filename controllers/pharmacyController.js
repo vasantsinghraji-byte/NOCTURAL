@@ -105,6 +105,23 @@ exports.quoteDelivery = async (req, res, next) => {
   }
 };
 
+/** Saved medicines (the hearts), kept on the customer's account. */
+exports.getSavedMedicines = async (req, res, next) => {
+  try {
+    responseHelper.sendSuccess(res, { ids: await pharmacyService.getSavedMedicines(req.user.id) }, 'Saved medicines');
+  } catch (error) {
+    responseHelper.handleServiceError(error, res, next);
+  }
+};
+
+exports.saveSavedMedicines = async (req, res, next) => {
+  try {
+    responseHelper.sendSuccess(res, { ids: await pharmacyService.saveSavedMedicines(req.user.id, req.body.ids) }, 'Saved medicines updated');
+  } catch (error) {
+    responseHelper.handleServiceError(error, res, next);
+  }
+};
+
 exports.createOrder = async (req, res, next) => {
   try {
     const order = await pharmacyService.createOrder(req.user.id, req.body);

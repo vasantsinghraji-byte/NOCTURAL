@@ -1049,6 +1049,29 @@ async function quoteDelivery(patientId, { vendorId, itemsSubtotal, lat, lng } = 
   };
 }
 
+/** Saved medicines (hearts) follow the customer's account across devices. */
+const SAVED_MEDICINES_MAX = 100;
+
+async function getSavedMedicines(patientId) {
+  const Patient = require('../models/patient');
+  const p = await Patient.findById(patientId).select('+savedMedicines').lean();
+  if (!p) throw new NotFoundError('Account not found');
+  return (p.savedMedicines || []).map(String);
+}
+
+/** Replaces the list: newest first, no duplicates, only catalogue medicines, capped. */
+async function saveSavedMedicines(patientId, ids = []) {
+  const Patient = require('../models/patient');
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((id) => mongoose.isValidObjectId(id)))]
+    .slice(0, SAVED_MEDICINES_MAX);
+  const known = new Set((await Medicine.find({ _id: { $in: wanted } }).select('_id').lean()).map((m) => String(m._id)));
+  const clean = wanted.filter((id) => known.has(id));
+  const p = await Patient.findByIdAndUpdate(patientId, { $set: { savedMedicines: clean } }, { returnDocument: 'after' })
+    .select('+savedMedicines').lean();
+  if (!p) throw new NotFoundError('Account not found');
+  return (p.savedMedicines || []).map(String);
+}
+
 module.exports = {
   getNearbyVendors,
   searchMedicines,
@@ -1070,6 +1093,9 @@ module.exports = {
   restockOrder,
   isOwnPrescriptionKey,
   stampMilestone,
+  getSavedMedicines,
+  saveSavedMedicines,
+  SAVED_MEDICINES_MAX,
   // exported for tests
   VENDOR_STATUS_TRANSITIONS
 };

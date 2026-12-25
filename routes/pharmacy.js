@@ -304,6 +304,9 @@ router.get('/checkouts/:id', protectPatient, mongoIdParam('id'), validate, ctrl.
 router.post('/medicines/:id/notify-me', protectPatient, mongoIdParam('id'), body('lat').isFloat({ min: -90, max: 90 }), body('lng').isFloat({ min: -180, max: 180 }), validate, ctrl.subscribeStockAlert);
 router.delete('/medicines/:id/notify-me', protectPatient, mongoIdParam('id'), validate, ctrl.unsubscribeStockAlert);
 router.get('/orders', protectPatient, ctrl.getMyOrders);
+// Saved medicines (hearts): the whole list, newest first, replaced on each change.
+router.get('/saved', protectPatient, ctrl.getSavedMedicines);
+router.put('/saved', protectPatient, body('ids').isArray({ max: 100 }).withMessage('Up to 100 saved medicines'), body('ids.*').isMongoId(), validate, ctrl.saveSavedMedicines);
 router.get('/orders/:id', protectPatient, mongoIdParam('id'), validate, ctrl.getOrder);
 router.get('/orders/:id/prescription', protectPatient, mongoIdParam('id'), validate, ctrl.getPrescription);
 router.get('/orders/:id/prescription/link', protectPatient, mongoIdParam('id'), validate, ctrl.getPrescriptionLink);

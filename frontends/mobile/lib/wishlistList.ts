@@ -17,3 +17,11 @@ export function decodeSaved(raw: string | null | undefined): string[] {
     return [];
   }
 }
+
+/**
+ * Signing in: hearts tapped on this phone come first, then the account's list,
+ * without duplicates and capped (ids not in the catalogue are dropped by the API).
+ */
+export function mergeSaved(local: string[], account: string[]): string[] {
+  return [...new Set([...local, ...account])].slice(0, WISHLIST_MAX);
+}

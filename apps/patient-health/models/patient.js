@@ -279,6 +279,9 @@ const PatientSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Patient'
   },
+  // Saved medicines (the hearts in the app), newest first, at most 100
+  // (services/pharmacyService.js saveSavedMedicines). Not returned by default.
+  savedMedicines: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Medicine' }], default: undefined, select: false },
   // Saved booking preferences ("Use my saved preferences").
   carePreferences: {
     preferredGender: { type: String, enum: ['ANY', 'FEMALE', 'MALE'] },
