@@ -13,7 +13,7 @@ const { protect, authorize, requireRecentAuth } = require('../middleware/auth');
 const { protectPatient } = require('../middleware/patientAuth');
 const idempotency = require('../middleware/idempotency');
 const replayRules = require('../utils/replayRules');
-const { uploadPrescription } = require('../middleware/upload');
+const { uploadPrescription, uploadMedicinePhoto } = require('../middleware/upload');
 const {
   PHARMACY_ORDER_STATUSES,
   PHARMACY_REJECTION_REASONS,
@@ -216,6 +216,8 @@ const csvBody = express.text({ type: ['text/csv', 'text/plain', 'application/csv
 
 router.get('/vendors/nearby', nearbyValidation, validate, ctrl.getNearbyVendors);
 router.get('/medicines/search', ctrl.searchMedicines);
+// Catalogue pack photos are public, like the catalogue itself.
+router.get('/medicine-photos/:id/:token', mongoIdParam('id'), param('token').matches(/^[A-Za-z0-9_-]{8,600}$/), validate, ctrl.getMedicinePhoto);
 router.get('/medicines/:id/availability', mongoIdParam('id'), availabilityValidation, validate, ctrl.getMedicineAvailability);
 router.post('/cart/plan', cartPlanValidation, validate, ctrl.planCart);
 router.get('/vendors/:vendorId', mongoIdParam('vendorId'), validate, ctrl.getVendorStorefront);
@@ -279,6 +281,8 @@ router.patch('/admin/zones/:id', protect, adminSection('vendors', { legacyAdmin:
 router.get('/admin/medicines', protect, adminSection('medicines', { legacyAdmin: true }), ctrl.adminListMedicines);
 router.post('/admin/medicines', protect, adminSection('medicines', { legacyAdmin: true }), medicineValidation, validate, ctrl.adminCreateMedicine);
 router.patch('/admin/medicines/:id', protect, adminSection('medicines', { legacyAdmin: true }), mongoIdParam('id'), validate, ctrl.adminUpdateMedicine);
+router.post('/admin/medicines/:id/photos', protect, adminSection('medicines', { legacyAdmin: true }), mongoIdParam('id'), validate, uploadMedicinePhoto, ctrl.adminAddMedicinePhoto);
+router.delete('/admin/medicines/:id/photos', protect, adminSection('medicines', { legacyAdmin: true }), mongoIdParam('id'), body('url').isString().isLength({ min: 1, max: 1000 }), validate, ctrl.adminRemoveMedicinePhoto);
 router.post('/admin/medicines/:id/merge', protect, adminSection('medicines', { legacyAdmin: true }), requireRecentAuth, mongoIdParam('id'), body('intoId').isMongoId(), body('force').optional().isBoolean(), validate, ctrl.adminMergeMedicine);
 router.post('/admin/recalls', protect, adminSection('medicines', { legacyAdmin: true }), requireRecentAuth, body('medicineId').isMongoId(), body('batchNumber').isString().trim().isLength({ min: 1, max: 40 }), body('reason').optional().isString().isLength({ max: 200 }), body('notifyPatients').optional().isBoolean(), validate, ctrl.adminRecallBatch);
 router.get('/admin/demand', protect, adminSection('tower', { legacyAdmin: true }), query('days').optional().isInt({ min: 1, max: 90 }), query('geohash').optional().isString().isLength({ max: 6 }), validate, ctrl.adminDemand);

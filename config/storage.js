@@ -19,7 +19,9 @@ const FIELD_UPLOAD_FOLDERS = {
   partnerDocument: (req) => `partner-documents/${req.user._id}`,
   // Photos for a support ticket (damaged / wrong item): private, per customer
   // (services/supportTicketService.js isOwnTicketPhoto).
-  ticketPhoto: (req) => `support-tickets/${req.user._id}`
+  ticketPhoto: (req) => `support-tickets/${req.user._id}`,
+  // Catalogue pack photos, per medicine. :id is validated as a Mongo id before upload; strip anything else anyway.
+  medicinePhoto: (req) => `medicine-photos/${String(req.params.id || '').replace(/[^a-f0-9]/gi, '')}`
 };
 
 const getUploadFolder = (req, file) => {

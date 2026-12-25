@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Medicine, MedicineScheduleType } from '@medrush/shared';
 import { api } from '@/lib/api';
 import { confirmDialog } from '../_components/Dialog';
@@ -8,14 +8,17 @@ import { confirmDialog } from '../_components/Dialog';
 type Sensitive = (action: () => Promise<void>) => Promise<void>;
 const SCHEDULES: MedicineScheduleType[] = ['OTC', 'PRESCRIPTION', 'SCHEDULE_H', 'SCHEDULE_H1', 'SCHEDULE_X'];
 const err = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
+const PHOTO_MAX = 6; // the server's limit per medicine
+const PHOTO_BYTES = 10 * 1024 * 1024; // the server's upload limit
 
 /**
  * Master medicine catalogue: search, edit (schedule, MRP, limits, ban or
- * discontinue), merge duplicates and recall a batch. Banning or discontinuing
- * takes a product off sale everywhere at once.
+ * discontinue), pack photos, merge duplicates and recall a batch. Banning or
+ * discontinuing takes a product off sale everywhere at once.
  */
 export default function MedicinesPanel({ sensitive, reloadKey }: { sensitive: Sensitive; reloadKey: number }) {
   const [q, setQ] = useState('');
+  const [noPhoto, setNoPhoto] = useState(false);
   const [rows, setRows] = useState<Medicine[] | null>(null);
   const [editing, setEditing] = useState<Medicine | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -23,8 +26,8 @@ export default function MedicinesPanel({ sensitive, reloadKey }: { sensitive: Se
 
   const load = useCallback(() => {
     setError(null);
-    api.adminListMedicines({ q: q.trim() || undefined, limit: 100 }).then((r) => setRows(r.medicines)).catch((e) => setError(err(e)));
-  }, [q]);
+    api.adminListMedicines({ q: q.trim() || undefined, noPhoto: noPhoto || undefined, limit: 100 }).then((r) => setRows(r.medicines)).catch((e) => setError(err(e)));
+  }, [q, noPhoto]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load, reloadKey]);
 
   return (
@@ -32,20 +35,24 @@ export default function MedicinesPanel({ sensitive, reloadKey }: { sensitive: Se
       <RecallBatch sensitive={sensitive} onDone={(m) => setNotice(m)} />
       <div className="admin-toolbar">
         <input className="input" type="search" aria-label="Search medicines" placeholder="Search by name, salt or brand" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="check-row" htmlFor="med-nophoto"><input id="med-nophoto" type="checkbox" checked={noPhoto} onChange={(e) => setNoPhoto(e.target.checked)} />Without photos</label>
       </div>
       {notice && <div className="notice good" role="status">{notice}</div>}
       {error && <div className="notice bad" role="alert">{error}</div>}
       {editing && (
         <MedicineEditor medicine={editing} sensitive={sensitive} onClose={() => setEditing(null)}
-          onSaved={(m) => { setNotice(m); setEditing(null); load(); }} />
+          onSaved={(m) => { setNotice(m); setEditing(null); load(); }} onPhotos={load} />
       )}
       {!rows && !error && <p className="muted">Loading…</p>}
       {rows && rows.length === 0 && <p className="muted">No medicines match.</p>}
       <div className="grid cards">
         {rows?.map((m) => (
           <div key={m._id} className="card admin-card">
-            <div className="row">
-              <h3>{m.name}</h3>
+            <div className="row" style={{ justifyContent: 'flex-start', gap: 10 }}>
+              {m.images?.[0]
+                ? <img src={api.absoluteUrl(m.images[0])} alt="" width={44} height={44} style={{ objectFit: 'contain', borderRadius: 8, background: '#fff', border: '1px solid var(--border)', flex: 'none' }} />
+                : <span className="muted" style={{ fontSize: 12, width: 44, flex: 'none' }}>No photo</span>}
+              <h3 style={{ flex: 1 }}>{m.name}</h3>
               {m.isBanned ? <span className="pill rx">Banned</span> : m.isDiscontinued ? <span className="pill rx">Discontinued</span> : m.requiresPrescription ? <span className="pill rx">Rx</span> : <span className="pill">OTC</span>}
             </div>
             <span className="muted">{m.genericName || m.category} · {m.packSize || m.form} · MRP ₹{m.referenceMrp ?? '-'} · {m.scheduleType}</span>
@@ -57,7 +64,7 @@ export default function MedicinesPanel({ sensitive, reloadKey }: { sensitive: Se
   );
 }
 
-function MedicineEditor({ medicine: m, sensitive, onClose, onSaved }: { medicine: Medicine; sensitive: Sensitive; onClose: () => void; onSaved: (msg: string) => void }) {
+function MedicineEditor({ medicine: m, sensitive, onClose, onSaved, onPhotos }: { medicine: Medicine; sensitive: Sensitive; onClose: () => void; onSaved: (msg: string) => void; onPhotos: () => void }) {
   const [d, setD] = useState({
     name: m.name, genericName: m.genericName || '', manufacturer: m.manufacturer || '', strength: m.strength || '', packSize: m.packSize || '',
     scheduleType: m.scheduleType, referenceMrp: m.referenceMrp != null ? String(m.referenceMrp) : '', maxQtyPerOrder: m.maxQtyPerOrder ? String(m.maxQtyPerOrder) : '',
@@ -145,6 +152,7 @@ function MedicineEditor({ medicine: m, sensitive, onClose, onSaved }: { medicine
           {check('isBanned', 'Banned', 'Government ban: never sold.')}
         </fieldset>
       </div>
+      <MedicinePhotos medicine={m} sensitive={sensitive} onChange={onPhotos} />
       <div className="review-actions">
         <button className="btn" type="submit">Save</button>
         <button className="btn secondary" type="button" onClick={onClose}>Cancel</button>
@@ -160,6 +168,90 @@ function MedicineEditor({ medicine: m, sensitive, onClose, onSaved }: { medicine
         ))}
       </fieldset>
     </form>
+  );
+}
+
+/**
+ * Pack photos for one medicine. Saved straight away (not with the form). The
+ * first photo is the cover the app shows on tiles; up to PHOTO_MAX in all.
+ */
+function MedicinePhotos({ medicine: m, sensitive, onChange }: { medicine: Medicine; sensitive: Sensitive; onChange: () => void }) {
+  const [photos, setPhotos] = useState<string[]>(m.images || []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function add(files: FileList | null) {
+    const list = Array.from(files || []);
+    if (picker.current) picker.current.value = '';
+    setProblem(null);
+    if (!list.length) return;
+    const bad = list.find((f) => !/^image\/(jpeg|png)$/.test(f.type) || f.size > PHOTO_BYTES);
+    if (bad) { setProblem(`${bad.name}: use a JPG or PNG under 10 MB.`); return; }
+    const room = PHOTO_MAX - photos.length;
+    if (list.length > room) {
+      setProblem(room > 0 ? `Only ${room} more photo${room === 1 ? '' : 's'} fit (up to ${PHOTO_MAX}).` : `This medicine already has ${PHOTO_MAX} photos. Remove one first.`);
+      return;
+    }
+    await sensitive(async () => {
+      try {
+        for (const [i, file] of list.entries()) {
+          setBusy(`Uploading ${i + 1} of ${list.length}…`);
+          const r = await api.adminAddMedicinePhoto(m._id, file, file.name);
+          setPhotos(r.images);
+        }
+        onChange();
+      } finally {
+        setBusy(null);
+      }
+    });
+  }
+
+  const remove = (url: string) => confirmDialog({
+    title: 'Remove this photo?', message: 'The app stops showing it straight away. An uploaded photo is deleted.', confirmLabel: 'Remove', danger: true
+  }).then((ok) => { if (ok) void sensitive(async () => {
+    const r = await api.adminRemoveMedicinePhoto(m._id, url);
+    setPhotos(r.images);
+    onChange();
+  }); });
+
+  const makeCover = (url: string) => sensitive(async () => {
+    const order = [url, ...photos.filter((x) => x !== url)];
+    const r = await api.adminUpdateMedicine(m._id, { images: order });
+    setPhotos(r.medicine.images || order);
+    onChange();
+  });
+
+  return (
+    <fieldset className="access-group" style={{ marginTop: 12 }}>
+      <legend>Pack photos</legend>
+      <small className="muted" style={{ display: 'block' }}>
+        Shown in the app on product tiles and the product page; the first is the cover. Saved straight away. Use the front of the pack on a plain light background, at least 800 × 800 px, and only photos you took or have permission to use.
+      </small>
+      {problem && <div className="notice bad" role="alert">{problem}</div>}
+      {photos.length === 0
+        ? <p className="muted">No photos yet: the app shows a plain placeholder.</p>
+        : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10, marginTop: 10 }}>
+            {photos.map((url, i) => (
+              <figure key={url} style={{ margin: 0, border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+                <img src={api.absoluteUrl(url)} alt={`${m.name}, photo ${i + 1}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', display: 'block' }} />
+                <figcaption style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, padding: 6, borderTop: '1px solid var(--border)' }}>
+                  {i === 0 ? <span className="pill">Cover</span> : <button type="button" className="linkbtn" disabled={!!busy} onClick={() => void makeCover(url)}>Make cover</button>}
+                  <button type="button" className="linkbtn" style={{ color: 'var(--rose-ink)' }} disabled={!!busy} onClick={() => remove(url)}>Remove</button>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      <div className="review-actions">
+        <button type="button" className="btn secondary" disabled={!!busy || photos.length >= PHOTO_MAX} onClick={() => picker.current?.click()}>
+          {photos.length >= PHOTO_MAX ? `${PHOTO_MAX} photos (the most)` : 'Add photos'}
+        </button>
+        <input ref={picker} id={`mp-${m._id}`} type="file" accept="image/jpeg,image/png" multiple hidden aria-label="Choose pack photos" onChange={(e) => void add(e.target.files)} />
+        {busy && <span className="muted" role="status">{busy}</span>}
+      </div>
+    </fieldset>
   );
 }
 

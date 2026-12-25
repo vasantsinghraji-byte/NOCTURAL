@@ -1192,7 +1192,7 @@ export class MedRushApi {
     return this.request<{ success: true; vendor: PharmacyVendor }>('PATCH', `/pharmacy/admin/vendors/${id}/status`, { body: { status } });
   }
 
-  adminListMedicines(params: { q?: string; category?: string; page?: number; limit?: number } = {}) {
+  adminListMedicines(params: { q?: string; category?: string; page?: number; limit?: number; noPhoto?: boolean } = {}) {
     return this.request<{ success: true; medicines: Medicine[]; pagination: Pagination }>('GET', '/pharmacy/admin/medicines', { query: params });
   }
 
@@ -1202,6 +1202,25 @@ export class MedRushApi {
 
   adminUpdateMedicine(id: string, body: Partial<Medicine>) {
     return this.request<{ success: true; medicine: Medicine }>('PATCH', `/pharmacy/admin/medicines/${id}`, { body });
+  }
+
+  /** Admin: add a pack photo (JPG/PNG, up to 6 per medicine). Returns the photo's path and the medicine's photos in order. */
+  async adminAddMedicinePhoto(id: string, file: unknown, filename = 'photo.jpg'): Promise<{ success: true; url: string; images: string[] }> {
+    const form = new FormData();
+    form.append('medicinePhoto', file as any, filename);
+    const res = await this.send(`/pharmacy/admin/medicines/${id}/photos`, { method: 'POST', headers: { Accept: 'application/json' }, body: form });
+    const text = await res.text();
+    let payload: any = null;
+    try { payload = text ? JSON.parse(text) : null; } catch { payload = { message: text }; }
+    if (!res.ok || (payload && payload.success === false)) {
+      throw new ApiError(res.status, (payload && payload.message) || `Upload failed (${res.status})`, payload?.details);
+    }
+    return payload;
+  }
+
+  /** Admin: take a photo off a medicine (an uploaded one is also deleted from storage). */
+  adminRemoveMedicinePhoto(id: string, url: string) {
+    return this.request<{ success: true; images: string[] }>('DELETE', `/pharmacy/admin/medicines/${id}/photos`, { body: { url } });
   }
 
   /** Fold a duplicate product into another; `force` also moves stock already listed by stores. */

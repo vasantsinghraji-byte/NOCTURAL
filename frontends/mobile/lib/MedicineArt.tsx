@@ -2,6 +2,8 @@ import { memo, useState } from 'react';
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Bandage, Droplet, Droplets, HeartPulse, Package, Pill, PillBottle, Syringe, Tablets, Wind, type LucideIcon } from 'lucide-react-native';
 import { ART_TONES, artTone, R } from './theme';
+import { api } from './api';
+import { photoUrl as pickPhoto } from './productPhoto';
 
 /**
  * Product picture for a medicine tile. A real pack photo when the catalogue has
@@ -19,7 +21,8 @@ const ICON_OF: Record<string, LucideIcon> = {
   DEVICE: HeartPulse, SUPPOSITORY: Pill, OTHER: Package
 };
 
-export { photoUrl } from './productPhoto';
+/** A medicine's photo to show, with our uploaded photo paths resolved against the API server. */
+export const photoUrl = (images?: string[]) => pickPhoto(images, api.getBaseUrl());
 
 function MedicineArtInner({ name, form, category, height = 76, style, image }: {
   name: string; form?: string; category?: string; height?: number; style?: StyleProp<ViewStyle>;

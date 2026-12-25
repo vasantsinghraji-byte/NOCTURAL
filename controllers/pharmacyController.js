@@ -423,6 +423,49 @@ exports.adminUpdateMedicine = async (req, res, next) => {
   }
 };
 
+exports.adminAddMedicinePhoto = async (req, res, next) => {
+  try {
+    if (!req.file) return responseHelper.sendError(res, 'Choose a JPG or PNG photo', 400);
+    const { key } = storageConfig.toStoredFile(req.file);
+    try {
+      const result = await pharmacyAdminService.addMedicinePhoto(req.params.id, key);
+      return responseHelper.sendCreated(res, result, 'Photo added');
+    } catch (error) {
+      await storageConfig.deleteFile(key).catch(() => {}); // not kept: don't leave an orphan file
+      throw error;
+    }
+  } catch (error) {
+    return responseHelper.handleServiceError(error, res, next);
+  }
+};
+
+exports.adminRemoveMedicinePhoto = async (req, res, next) => {
+  try {
+    const result = await pharmacyAdminService.removeMedicinePhoto(req.params.id, req.body.url);
+    responseHelper.sendSuccess(res, result, 'Photo removed');
+  } catch (error) {
+    responseHelper.handleServiceError(error, res, next);
+  }
+};
+
+/** Public: a catalogue pack photo, served only while its medicine still lists it. */
+exports.getMedicinePhoto = async (req, res, next) => {
+  try {
+    const key = await pharmacyAdminService.findMedicinePhoto(req.params.id, req.params.token);
+    if (!key) return responseHelper.sendNotFound(res, 'Photo not found');
+    if (storageConfig.USE_CLOUD) {
+      const url = await storageConfig.getSignedUrl(key, 600);
+      if (!url) return responseHelper.sendNotFound(res, 'Photo not found');
+      res.set('Cache-Control', 'public, max-age=300'); // shorter than the signed link
+      return res.redirect(302, url);
+    }
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.sendFile(storageConfig.resolveLocalFile(key), { dotfiles: 'allow' });
+  } catch (error) {
+    return responseHelper.handleServiceError(error, res, next);
+  }
+};
+
 exports.adminListMedicines = async (req, res, next) => {
   try {
     const { medicines, pagination } = await pharmacyAdminService.listMedicines(req.query);

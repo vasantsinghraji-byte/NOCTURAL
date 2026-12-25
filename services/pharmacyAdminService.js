@@ -13,6 +13,8 @@ const Medicine = require('../models/medicine');
 const User = require('../models/user');
 const ServiceZone = require('../models/serviceZone');
 const serviceability = require('./serviceabilityService');
+const storageConfig = require('../config/storage');
+const logger = require('../utils/logger');
 const {
   ValidationError,
   NotFoundError,
@@ -154,12 +156,14 @@ async function updateMedicine(medicineId, updates = {}) {
   return medicine;
 }
 
-async function listMedicines({ q, category, page = 1, limit = 50 } = {}) {
+async function listMedicines({ q, category, noPhoto, page = 1, limit = 50 } = {}) {
   const pageNum = Math.max(Number(page) || 1, 1);
   const limitNum = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const filter = {};
   if (category) filter.category = category;
   if (q) filter.$text = { $search: q };
+  // Products still without a pack photo, so the catalogue team can work through them.
+  if (noPhoto === true || noPhoto === 'true') filter.$or = [{ images: { $exists: false } }, { images: { $size: 0 } }];
 
   const [medicines, total] = await Promise.all([
     Medicine.find(filter).skip((pageNum - 1) * limitNum).limit(limitNum).lean(),
@@ -236,7 +240,79 @@ async function updateZone(zoneId, updates = {}, adminUserId) {
   return { zone, vendorsAssigned };
 }
 
+// ── Medicine photos ─────────────────────────────────────────────────────
+//
+// Uploaded pack photos live in storage under medicine-photos/<medicineId>/. The
+// medicine's `images` gets an API path (not a storage link) that anyone can open:
+// the photo is served only while that medicine still lists exactly that path, so
+// the public route can never be pointed at other stored files.
+
+const MEDICINE_PHOTO_LIMIT = 6;
+const MEDICINE_PHOTO_PATH = '/api/v1/pharmacy/medicine-photos';
+
+const medicinePhotoPath = (medicineId, key) =>
+  `${MEDICINE_PHOTO_PATH}/${medicineId}/${Buffer.from(key, 'utf8').toString('base64url')}`;
+
+/** The storage key inside a photo token, or null unless it is a photo of this medicine. */
+function medicinePhotoKey(medicineId, token) {
+  if (!/^[A-Za-z0-9_-]{8,600}$/.test(String(token || ''))) return null;
+  const key = Buffer.from(token, 'base64url').toString('utf8');
+  if (!key.startsWith(`medicine-photos/${medicineId}/`) || key.includes('..') || key.includes('\\')) return null;
+  return key;
+}
+
+/** Adds an uploaded photo (by storage key) to the end of the medicine's photos. */
+async function addMedicinePhoto(medicineId, storedKey) {
+  if (!mongoose.isValidObjectId(medicineId)) throw new ValidationError('Invalid medicine id');
+  const id = String(medicineId);
+  if (!medicinePhotoKey(id, Buffer.from(String(storedKey || ''), 'utf8').toString('base64url'))) {
+    throw new ValidationError('The photo was not stored for this medicine');
+  }
+  const url = medicinePhotoPath(id, storedKey);
+  // Atomic cap: the push only matches while the medicine has fewer than the limit.
+  const medicine = await Medicine.findOneAndUpdate(
+    { _id: id, [`images.${MEDICINE_PHOTO_LIMIT - 1}`]: { $exists: false } },
+    { $push: { images: url } },
+    { returnDocument: 'after' }
+  ).select('images').lean();
+  if (medicine) return { url, images: medicine.images };
+  if (!(await Medicine.exists({ _id: id }))) throw new NotFoundError('Medicine', id);
+  throw new ValidationError(`A medicine can have up to ${MEDICINE_PHOTO_LIMIT} photos. Remove one first.`);
+}
+
+/** Takes a photo off the medicine; deletes the stored file when it was one of ours. */
+async function removeMedicinePhoto(medicineId, url) {
+  if (!mongoose.isValidObjectId(medicineId)) throw new ValidationError('Invalid medicine id');
+  const id = String(medicineId);
+  const medicine = await Medicine.findByIdAndUpdate(id, { $pull: { images: url } }, { returnDocument: 'after' }).select('images').lean();
+  if (!medicine) throw new NotFoundError('Medicine', id);
+  const prefix = `${MEDICINE_PHOTO_PATH}/${id}/`;
+  const key = url.startsWith(prefix) ? medicinePhotoKey(id, url.slice(prefix.length)) : null;
+  if (key) {
+    try {
+      await storageConfig.deleteFile(key);
+    } catch (error) {
+      logger.warn('Removed medicine photo file not deleted', { medicineId: id, error: error.message });
+    }
+  }
+  return { images: medicine.images };
+}
+
+/** The storage key to serve for a public photo path, only while the medicine still lists it. */
+async function findMedicinePhoto(medicineId, token) {
+  if (!mongoose.isValidObjectId(medicineId)) return null;
+  const id = String(medicineId);
+  const key = medicinePhotoKey(id, token);
+  if (!key) return null;
+  const listed = await Medicine.exists({ _id: id, images: medicinePhotoPath(id, key) });
+  return listed ? key : null;
+}
+
 module.exports = {
+  MEDICINE_PHOTO_LIMIT,
+  addMedicinePhoto,
+  removeMedicinePhoto,
+  findMedicinePhoto,
   createZone,
   listZones,
   updateZone,

@@ -74,8 +74,8 @@ const fileFilter = (req, file, cb) => {
     userId: req.user ? req.user._id : 'anonymous'
   });
 
-  // Profile photos - only images
-  if (file.fieldname === 'profilePhoto') {
+  // Profile photos and medicine pack photos - only images
+  if (file.fieldname === 'profilePhoto' || file.fieldname === 'medicinePhoto') {
     if (allowedImageMimes.includes(mimetype) && allowedImageExts.test(ext)) {
       cb(null, true);
     } else {
@@ -84,9 +84,9 @@ const fileFilter = (req, file, cb) => {
         mimetype,
         extension: ext,
         userId: req.user ? req.user._id : 'anonymous',
-        reason: 'Invalid MIME type or extension for profile photo'
+        reason: 'Invalid MIME type or extension for photo'
       });
-      cb(Object.assign(new Error('Profile photos must be JPG, JPEG, or PNG with valid MIME type'), { statusCode: 400 }), false);
+      cb(Object.assign(new Error('Photos must be JPG, JPEG, or PNG with valid MIME type'), { statusCode: 400 }), false);
     }
   }
   // Documents - images or PDFs
@@ -377,6 +377,8 @@ const createReportUpload = () => {
 module.exports = {
   // Single file uploads (with validation)
   uploadProfilePhoto: [upload.single('profilePhoto'), validateFileType],
+  // Admin: a pack photo for a master medicine (route validates :id first)
+  uploadMedicinePhoto: [upload.single('medicinePhoto'), validateFileType],
   uploadMCICertificate: [upload.single('mciCertificate'), validateFileType],
   uploadMBBSDegree: [upload.single('mbbsDegree'), validateFileType],
   uploadPhotoId: [upload.single('photoId'), validateFileType],
