@@ -42,7 +42,7 @@ const SECTIONS: Array<{ key: View; label: string; group: string; hint: string; i
   { key: 'documents', label: 'Partner documents', group: 'Verification', hint: 'ID, licence and registration documents', icon: FileText },
   { key: 'verification', label: 'Staff checks', group: 'Verification', hint: 'Nurse and physio badges: ID, police, council', icon: BadgeCheck },
   { key: 'vendors', label: 'Pharmacies', group: 'Pharmacy', hint: 'Stores, delivery zones and surge, flagged orders, H1 register', icon: Store },
-  { key: 'medicines', label: 'Medicines', group: 'Pharmacy', hint: 'Master catalogue: edit, merge duplicates, recall a batch', icon: Pill },
+  { key: 'medicines', label: 'Medicines', group: 'Pharmacy', hint: 'Master catalogue: edit, pack photos, merge duplicates, recall a batch', icon: Pill },
   { key: 'payments', label: 'Payments & revenue', group: 'Money', hint: 'Revenue and the payment log', icon: IndianRupee },
   { key: 'withdrawals', label: 'Withdrawals', group: 'Money', hint: 'Partner payout requests', icon: ArrowLeftRight },
   { key: 'plans', label: 'Plans & coupons', group: 'Money', hint: 'Nabz Plus plans and discount codes', icon: TicketPercent },
