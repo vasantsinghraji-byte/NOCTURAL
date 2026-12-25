@@ -20,6 +20,7 @@ import { C, F, IS_DARK, R } from '@/lib/theme';
 import { ScooterArt, SoftBg } from '@/lib/Illustrations';
 import { Celebrate } from '@/lib/Celebrate';
 import { errorText } from '@/lib/errorText';
+import { LiveMap, type MapPin as MapPinData } from '@/lib/MapView';
 
 const POLL_MS = 10_000;
 const FINISHED = ['DELIVERED', 'CANCELLED', 'REJECTED'];
@@ -90,6 +91,25 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       <TopBar title="Medicine order" />
       <Empty title="This order couldn’t be shown" text={`${errorText(error)} Your order is saved; you can also find it in Bookings → Medicine orders.`}
         action={<View style={{ gap: 8 }}><Btn label="Try again" onPress={retry} /><Btn variant="ghost" label="Go to Bookings" onPress={() => router.replace({ pathname: '/bookings', params: { tab: 'orders' } })} /></View>} />
+    </View>
+  );
+}
+
+/** The rider's live position and the delivery point (only while out for delivery). */
+function RiderMap({ order }: { order: PharmacyOrder }) {
+  const loc = order.riderContact?.location;
+  const home = order.deliveryLocation?.coordinates;
+  const pins = useMemo<MapPinData[]>(() => {
+    // Like the visit map: the rider's pin, and a dotted line ending at the delivery point.
+    if (!loc) return [];
+    return [{ id: 'rider', lat: loc.lat, lng: loc.lng, label: order.riderContact?.name || 'Rider', kind: 'rider', live: true }];
+  }, [loc, order.riderContact?.name]);
+  if (!loc) return null;
+  return (
+    <View style={{ height: 190, borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.border }}
+      accessible accessibilityLabel={`Map: your rider is ${loc.minutesAway ? `about ${loc.minutesAway} minutes` : 'on the way'} from you`}>
+      <LiveMap center={home ? { lat: home[1], lng: home[0] } : { lat: loc.lat, lng: loc.lng }} pins={pins} fit dark={IS_DARK}
+        route={home ? [{ lat: loc.lat, lng: loc.lng }, { lat: home[1], lng: home[0] }] : undefined} />
     </View>
   );
 }
@@ -219,6 +239,9 @@ function OrderDetail() {
                   <Title size={17}>{order.riderContact.name}</Title>
                   <Meta>{order.status === 'DELIVERED' ? 'Delivered your order' : order.status === 'OUT_FOR_DELIVERY' ? 'On the way to you' : 'Your delivery partner, heading to the store'}</Meta>
                   {order.riderContact.phone ? <Meta>{order.riderContact.phone}</Meta> : null}
+                  {order.riderContact.location?.minutesAway ? (
+                    <Meta style={{ color: C.brandText, fontFamily: F.bold }}>About {order.riderContact.location.minutesAway} min away{order.riderContact.location.distanceKm != null ? ` · ${order.riderContact.location.distanceKm} km` : ''}</Meta>
+                  ) : null}
                 </>
               ) : (
                 <>
@@ -228,6 +251,7 @@ function OrderDetail() {
               )}
             </View>
           </View>
+          {order.riderContact?.location ? <RiderMap order={order} /> : null}
           {order.riderContact ? (
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
               <ChatButton kind="DELIVERY" refId={order._id} label={`Chat or call ${order.riderContact.name.split(' ')[0]}`} compact />

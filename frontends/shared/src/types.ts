@@ -477,8 +477,15 @@ export interface PharmacyOrder {
   /** When each stage was first reached. */
   milestones?: Partial<Record<'placedAt' | 'paidAt' | 'acceptedAt' | 'readyAt' | 'riderAssignedAt' | 'pickedUpAt' | 'deliveredAt' | 'cancelledAt', string>>;
   deliveryStatus?: string;
+  /** The delivery point ([lng, lat]) when the address was pinned on a map. */
+  deliveryLocation?: { type?: string; coordinates: [number, number] };
   /** Customer view only: the rider's name, and their number while the delivery is live. */
-  riderContact?: { name: string; phone?: string } | null;
+  riderContact?: {
+    name: string;
+    phone?: string;
+    /** Only while the order is out for delivery and the rider's position is under 3 minutes old. */
+    location?: { lat: number; lng: number; updatedAt: string; distanceKm: number | null; minutesAway: number | null } | null;
+  } | null;
   /** Customer view only: items can be added (cash orders, before packing) until this time. */
   changeWindowEndsAt?: string | null;
   createdAt?: string;

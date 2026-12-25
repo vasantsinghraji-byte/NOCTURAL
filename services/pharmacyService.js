@@ -25,6 +25,7 @@ const {
 } = require('../utils/errors');
 const { PHARMACY_ORDER_STATUSES } = require('../constants/enums');
 const logger = require('../utils/logger');
+const { haversineKm } = require('../utils/geoDistance');
 const razorpayGateway = require('../utils/razorpayGateway');
 const pharmacyPaymentService = require('./pharmacyPaymentService');
 const pharmacyNotificationService = require('./pharmacyNotificationService');
@@ -555,10 +556,34 @@ const RIDER_CONTACT_STATUSES = ['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'OU
  */
 async function riderContactFor(order) {
   if (!order.rider) return null;
-  const rider = await User.findById(order.rider).select('name phone').lean();
+  const rider = await User.findById(order.rider).select('name phone currentLocation').lean();
   if (!rider) return null;
   const live = RIDER_CONTACT_STATUSES.includes(order.status);
-  return { name: rider.name, phone: live ? rider.phone : undefined };
+  const location = riderLocationFor(order, rider);
+  return { name: rider.name, phone: live ? rider.phone : undefined, ...(location ? { location } : {}) };
+}
+
+// The customer sees where the rider is only while their order is on the way,
+// and only from a recent heartbeat (a stale dot would mislead).
+const RIDER_LOCATION_FRESH_MS = 3 * 60 * 1000;
+const RIDER_SPEED_KMPH = 18; // same city two-wheeler average as riderService
+const ROAD_FACTOR = 1.3; // roads are longer than a straight line
+
+function riderLocationFor(order, rider, now = Date.now()) {
+  if (order.status !== 'OUT_FOR_DELIVERY') return null;
+  const loc = rider.currentLocation;
+  const coords = loc && Array.isArray(loc.coordinates) && loc.coordinates.length === 2 ? loc.coordinates : null;
+  if (!coords || !loc.updatedAt || now - new Date(loc.updatedAt).getTime() > RIDER_LOCATION_FRESH_MS) return null;
+  const point = { lat: coords[1], lng: coords[0] };
+  const home = order.deliveryLocation && Array.isArray(order.deliveryLocation.coordinates) && order.deliveryLocation.coordinates.length === 2
+    ? { lat: order.deliveryLocation.coordinates[1], lng: order.deliveryLocation.coordinates[0] } : null;
+  const distanceKm = home ? Math.round(haversineKm(point, home) * ROAD_FACTOR * 10) / 10 : null;
+  return {
+    ...point,
+    updatedAt: new Date(loc.updatedAt).toISOString(),
+    distanceKm,
+    minutesAway: distanceKm == null ? null : Math.max(1, Math.ceil((distanceKm / RIDER_SPEED_KMPH) * 60))
+  };
 }
 
 /**
@@ -1093,6 +1118,7 @@ module.exports = {
   restockOrder,
   isOwnPrescriptionKey,
   stampMilestone,
+  riderLocationFor,
   getSavedMedicines,
   saveSavedMedicines,
   SAVED_MEDICINES_MAX,
