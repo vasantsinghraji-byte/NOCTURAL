@@ -122,7 +122,7 @@ export default function Bookings() {
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
       <BrandHeader bleed={16} style={{ paddingHorizontal: 16, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={styles.mark}><NabzMark size={26} pulse={C.brand} /></View>
+          <View style={styles.mark}><NabzMark size={26} /></View>
           <Text style={styles.title} accessibilityRole="header">Orders</Text>
           <View style={{ flex: 1 }} />
           <MessagesIcon color={C.onHeader} />

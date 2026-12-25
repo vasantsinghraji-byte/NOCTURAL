@@ -24,7 +24,7 @@ const allowCleartext = process.env.MEDRUSH_ALLOW_CLEARTEXT === 'true';
 const IS_PARTNER = process.env.APP_VARIANT === 'partner';
 const variant = IS_PARTNER
   ? { name: 'Nabz Partner', slug: 'nabz-partner', scheme: 'nabzpartner', id: 'app.medrush.partner', icon: './assets/partner-icon.png', adaptive: './assets/partner-adaptive-icon.png', color: '#2f7d5b' }
-  : { name: 'Nabz', slug: 'medrush', scheme: 'medrush', id: 'app.medrush.mobile', icon: './assets/icon.png', adaptive: './assets/adaptive-icon.png', color: '#b83a50' };
+  : { name: 'Nabz', slug: 'medrush', scheme: 'medrush', id: 'app.medrush.mobile', icon: './assets/icon.png', adaptive: './assets/adaptive-icon.png', color: '#101A30' };
 const locationWhy = IS_PARTNER
   ? 'Nabz Partner shares your location with patients while you are online or on the way to a visit.'
   : 'Nabz uses your location to find nearby pharmacies and track deliveries.';
@@ -50,7 +50,7 @@ module.exports = {
     version: '0.1.0',
     orientation: 'portrait',
     icon: variant.icon,
-    splash: { image: './assets/splash.png', resizeMode: 'contain', backgroundColor: '#f5f3f4' },
+    splash: { image: './assets/splash.png', resizeMode: 'contain', backgroundColor: '#080F20' },
     userInterfaceStyle: 'automatic',
     newArchEnabled: true,
     plugins: [

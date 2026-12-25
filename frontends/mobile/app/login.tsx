@@ -113,7 +113,7 @@ export default function Login() {
           <Text style={ui.display}>{isRegister ? 'Create account' : 'Partner sign in'}</Text>
         ) : (
           <View style={styles.hero}>
-            <View style={styles.mark}><NabzMark size={30} pulse={C.brand} /></View>
+            <View style={styles.mark}><NabzMark size={30} /></View>
             <Text style={ui.display} accessibilityRole="header">{isRegister ? 'Create your account' : 'Welcome back'}</Text>
             <Text style={styles.subtitle}>
               {isRegister ? 'Order medicines and book trusted home care for your family.' : 'Sign in to order medicines, book home care and track your orders.'}

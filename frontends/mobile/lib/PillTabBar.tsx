@@ -32,7 +32,7 @@ const LIFT = 28;
 
 const LOOK = IS_PARTNER_APP
   ? { dock: IS_DARK ? C.cardAlt : C.wine2, border: 'rgba(255,255,255,0.10)', bubble: C.brand, idle: 'rgba(255,255,255,0.62)', active: '#ffffff' }
-  : { dock: C.glass, border: C.glassBorder, bubble: C.brandSoft, idle: C.muted, active: IS_DARK ? C.brandSoftInk : C.brand };
+  : { dock: C.card, border: C.glassBorder, bubble: C.brandSoft, idle: C.muted, active: IS_DARK ? C.brandSoftInk : C.brand };
 
 /** Bottom space a tab screen leaves so its last item clears the dock. */
 export function useTabBarSpace() {

@@ -230,7 +230,7 @@ function BookHome() {
         {/* Logo, messages and profile */}
         <View style={styles.topRow}>
           <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Nabz">
-            <NabzMark size={34} pin={C.brand} pulse="#ffffff" />
+            <NabzMark size={34} tile />
             <Text style={styles.logoText}>NABZ</Text>
           </View>
           <MessagesIcon color={C.ink} />
@@ -462,6 +462,8 @@ function BookHome() {
         )}
         <View style={{ height: 16 }} />
       </ScrollView>
+      {/* Solid strip under the transparent status bar, so the clock never sits on scrolled content */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: C.bg }} />
 
       {/* Search dropdown: over the page, closes on a tap outside or a choice */}
       {searchOpen && q ? (

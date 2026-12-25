@@ -130,8 +130,8 @@ export default function Account() {
     <ScrollView style={ui.screen} contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: tabSpace, gap: 12 }}>
       <BrandHeader bleed={16} style={{ paddingHorizontal: 16 }}>
       <View style={styles.markRow}>
-        <View style={styles.mark}><NabzMark size={22} pulse={C.brand} /></View>
-        <Text style={styles.markText}>nabz<Text style={{ color: C.coral }}>.</Text></Text>
+        <View style={styles.mark}><NabzMark size={22} /></View>
+        <Text style={styles.markText}>NABZ</Text>
       </View>
       <View style={styles.profile}>
         {session
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   themeText: { fontFamily: F.bold, fontSize: 13, color: C.inkSoft },
   markRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   mark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder },
-  markText: { fontFamily: F.heavy, fontSize: 20, letterSpacing: -0.6, color: C.onHeader },
+  markText: { fontFamily: F.heavy, fontSize: 20, letterSpacing: 1, color: C.onHeader },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.headerGlass, borderWidth: 1, borderColor: C.headerGlassBorder, alignItems: 'center', justifyContent: 'center' },
   name: { color: C.onHeader, fontSize: 26, fontFamily: F.displayHeavy, letterSpacing: -0.5 },

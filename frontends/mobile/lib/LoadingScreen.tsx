@@ -70,7 +70,7 @@ export function LoadingScreen({ fontsReady = true, label }: { fontsReady?: boole
         <Animated.View style={[s.ring, ringStyle(ring)]} />
         <Animated.View style={[s.ring, ringStyle(ring2)]} />
         <Animated.View style={{ transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }] }}>
-          <NabzMark size={76} pin={C.brand} pulse="#ffffff" />
+          <NabzMark size={76} tile />
         </Animated.View>
       </View>
       <Svg width={180} height={44} viewBox="0 0 180 44" style={{ marginTop: 18 }}>

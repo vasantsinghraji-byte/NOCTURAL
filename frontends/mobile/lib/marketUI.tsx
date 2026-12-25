@@ -81,7 +81,7 @@ export function MkHero({ title, accent, subtitle, art = 'heart', children, eyebr
           <Text style={s.heroTitle}>{title}{accent ? ` ${accent}` : null}{/[.?!]$/.test(accent || title) ? null : <Text style={{ color: C.coral }}>.</Text>}</Text>
           {subtitle ? <Text style={s.heroSub}>{subtitle}</Text> : null}
         </View>
-        <View style={s.heroMark}><NabzMark size={34} pulse={C.brand} /></View>
+        <View style={s.heroMark}><NabzMark size={34} /></View>
       </View>
       {children ? <View style={{ marginTop: 14 }}>{children}</View> : null}
     </>

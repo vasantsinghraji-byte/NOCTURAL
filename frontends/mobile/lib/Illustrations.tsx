@@ -1,4 +1,5 @@
 import { memo, type ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 /**
@@ -287,7 +288,10 @@ const SOFT: Record<SoftTone, { light: [string, string]; dark: [string, string] }
 export function SoftBg({ tone, dark }: { tone: SoftTone; dark: boolean }) {
   const [a, b] = SOFT[tone][dark ? 'dark' : 'light'];
   return (
-    <Svg style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
+    // The wrapper fills the card's border box. A bare absolute Svg sized "100%" resolves against the
+    // padded content box on Android and falls short by the card's padding.
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
       <Defs>
         <LinearGradient id="soft" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={a} />
@@ -297,5 +301,6 @@ export function SoftBg({ tone, dark }: { tone: SoftTone; dark: boolean }) {
       <Rect x={0} y={0} width={100} height={100} fill="url(#soft)" />
       <Circle cx={92} cy={8} r={30} fill="#ffffff" opacity={dark ? 0.04 : 0.35} />
     </Svg>
+    </View>
   );
 }
