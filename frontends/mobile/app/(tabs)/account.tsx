@@ -217,9 +217,9 @@ const styles = StyleSheet.create({
   email: { color: C.onHeaderMuted, marginTop: 2, fontFamily: F.medium },
   initial: { color: C.onNight, fontSize: 30, fontFamily: F.display },
   // The group's colour shows through the 1 px gaps as dividers between rows.
-  group: { borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.border, gap: StyleSheet.hairlineWidth, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  group: { borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.border, gap: 1, borderWidth: 1, borderColor: C.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, paddingHorizontal: 14, paddingVertical: 13 },
-  plus: { backgroundColor: C.wine2, borderRadius: 18, padding: 18, gap: 8, boxShadow: '0 16px 30px -14px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08)' },
+  plus: { backgroundColor: C.wine2, borderRadius: 18, padding: 18, gap: 8 },
   plusTitle: { color: '#ffffff', fontSize: 24, fontFamily: F.displayHeavy },
   plusText: { color: 'rgba(255,255,255,0.8)', fontSize: 13, lineHeight: 19, fontFamily: F.medium },
   plusSub: { color: C.plus, fontFamily: F.bold },
